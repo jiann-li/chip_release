@@ -20,6 +20,9 @@ league_log
 *.txt
 *.npz
 *.npy
+!chip/data/scene_occ/1d43e076-fc80-4d55-a07d-1b7a8c6dc6e7.npy
+!chip/data/scene_occ/1a1e205b-3f54-49fb-8154-e2d61c3682ae.npy
+!chip/data/scene_occ/2a6d5f03-79ed-4fde-83c4-1548ef7082d0.npy
 *.pb
 *.tar
 *.bvh
@@ -29,6 +32,8 @@ league_log
 *.gait
 *.pt
 *.pth
+!/checkpoints/navigation.pth
+!/checkpoints/locomanipulation.pth
 *.csv
 # Byte-compiled / optimized / DLL files
 *.py[cod]
