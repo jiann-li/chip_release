@@ -18,7 +18,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-# Copyright 2024 Tencent. See LICENSE.txt for licensing details.
+# Copyright 2024 Tencent. See docs/licenses/ncp.txt for licensing details.
 import gym
 import gymnasium
 import numpy as np

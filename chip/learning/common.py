@@ -1,4 +1,4 @@
-# Copyright 2024 Tencent. See LICENSE.txt for licensing details.
+# Copyright 2024 Tencent. See docs/licenses/ncp.txt for licensing details.
 from collections import OrderedDict
 
 from gym.spaces import Box, Discrete, MultiBinary, MultiDiscrete
