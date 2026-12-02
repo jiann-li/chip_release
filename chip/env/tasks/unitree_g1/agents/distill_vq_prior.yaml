@@ -1,0 +1,499 @@
+params:
+  seed: 42
+
+  algo:
+    name: batch_ppo
+
+  model:
+    name: tracking
+
+  network:
+    name: tracking_vq_prior
+    separate: False
+
+    space:
+      continuous:
+        mu_activation: None
+        sigma_activation: None
+        mu_init:
+          name: default
+        sigma_init:
+          name: const_initializer
+          val: 0.0
+        fixed_sigma: False
+
+    z_len: 64
+    sample: False
+    temperature: 1.0
+    freezed_params: [encoder, decoder, quantizer]
+    min_action_std: 0.02
+    num_embeddings: 1024
+
+    pi_net:
+      _target_: chip.learning.nn.vae.VAENet
+      _recursive_: false
+      action_dim: ${action_dim:${env.action_space}}
+      z_len: ${..z_len}
+      z_type: vq
+      num_embeddings: ${..num_embeddings}
+
+      encoder:
+        _target_: chip.learning.nn.vae.Encoder
+        _recursive_: false
+        num_out: ${..z_len}
+        backbone:
+          _target_: chip.learning.nn.multi_mlps.MultiHeadedMLP
+          _recursive_: false
+          config:
+            input_models:
+              prop:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: prop
+                  normalize_obs: true
+              future:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: future
+                  normalize_obs: true
+              object_state_0:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: plasticbox_state
+                  normalize_obs: true
+              object_future_0:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: plasticbox_future
+                  normalize_obs: true
+              object_state_1:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: trashcan_state
+                  normalize_obs: true
+              object_future_1:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: trashcan_future
+                  normalize_obs: true
+              object_state_2:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: largetable_state
+                  normalize_obs: true
+              object_future_2:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: largetable_future
+                  normalize_obs: true
+              object_state_3:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: woodchair_state
+                  normalize_obs: true
+              object_future_3:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: woodchair_future
+                  normalize_obs: true
+              object_state_4:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: cube_state
+                  normalize_obs: true
+            trunk:
+              _target_: chip.learning.nn.multi_mlps.MLP
+              _recursive_: false
+              config:
+                layers:
+                  - units: 1024
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 1024
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 768
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 512
+                    activation: relu
+                    use_layer_norm: false
+
+      decoder:
+        _target_: chip.learning.nn.vae.Decoder
+        _recursive_: false
+        backbone:
+          _target_: chip.learning.nn.multi_mlps.MultiHeadedMLP
+          _recursive_: false
+          num_out: ${agent.params.network.pi_net.action_dim}
+          config:
+            input_models:
+              prop:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${.num_in}
+                config:
+                  obs_key: prop
+                  normalize_obs: true
+              z:
+                _target_: chip.learning.nn.common.Flatten
+                _recursive_: false
+                num_in: ${agent.params.network.z_len}
+                num_out: ${.num_in}
+                config:
+                  obs_key: z
+                  normalize_obs: false
+            trunk:
+              _target_: chip.learning.nn.multi_mlps.MLP
+              _recursive_: false
+              num_out: ${...num_out}
+              config:
+                layers:
+                  - units: 1024
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 1024
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 768
+                    activation: relu
+                    use_layer_norm: false
+                  - units: 512
+                    activation: relu
+                    use_layer_norm: false
+
+      prior:
+        _target_: chip.learning.nn.vae.Prior
+        _recursive_: false
+        z_len: ${..z_len}
+        z_type: ${..z_type}
+        num_embeddings: ${..num_embeddings}
+        backbone:
+          _target_: chip.learning.nn.transformers.Transformer
+          _recursive_: false
+          config:
+            latent_dim: 512
+            transformer_token_size: ${.latent_dim}
+            num_heads: 8
+            ff_size: 1536
+            dropout: 0
+            activation: "gelu"
+            num_layers: 4
+            input_models:
+              prop:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: ${...latent_dim}
+                config:
+                  obs_key: prop
+                  mask_key: null
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, prop}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              prop_hist:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${env.num_prop_state}
+                num_out: ${...latent_dim}
+                config:
+                  obs_key: prop_keyframes
+                  mask_key: null
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - -1
+                        - ${env.num_prop_state}
+                    - type: encode
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${eval:'len(${env.prop_history_key_frames})'}
+                        - 512
+                    - type: positional_encoding
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              waypoints:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key: waypoints
+                  mask_key: waypoints_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, waypoints}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              object_ig:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key:
+                    - all_object_ig
+                  mask_key:
+                    - all_object_ig_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, all_object_ig}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              object_bps:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key:
+                    - all_object_bps
+                  mask_key:
+                    - all_object_bps_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, all_object_bps}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              object_state:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key:
+                    - all_object_state
+                  mask_key:
+                    - all_object_state_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, all_object_state}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              target_location:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key: target_location
+                  mask_key: target_location_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, target_location}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              object_target_location:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key:
+                    - all_object_target_location
+                  mask_key:
+                    - all_object_target_location_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, all_object_target_location}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+              local_heightmap:
+                _target_: chip.learning.nn.multi_mlps.MLP_WithNorm
+                _recursive_: false
+                num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+                num_out: 512
+                config:
+                  obs_key: local_heightmap
+                  mask_key: local_heightmap_mask
+                  normalize_obs: true
+                  operations:
+                    - type: reshape
+                      new_shape:
+                        - batch_size
+                        - ${obs_dim:${env.observation_space}, local_heightmap}
+                    - type: encode
+                  layers:
+                    - units: 512
+                      activation: relu
+                      use_layer_norm: false
+
+            output_processing:
+              - type: select
+                indices: 0
+
+    value_net:
+      _target_: chip.learning.nn.multi_mlps.MultiHeadedMLP
+      _recursive_: false
+      num_out: 1
+      config:
+        input_models:
+          priv:
+            _target_: chip.learning.nn.common.Flatten
+            _recursive_: false
+            num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+            num_out: ${.num_in}
+            config:
+              obs_key: priv
+              normalize_obs: true
+          priv_future:
+            _target_: chip.learning.nn.common.Flatten
+            _recursive_: false
+            num_in: ${obs_dim:${env.observation_space},${.config.obs_key}}
+            num_out: ${.num_in}
+            config:
+              obs_key: priv_future
+              normalize_obs: true
+        trunk:
+          _target_: chip.learning.nn.multi_mlps.MLP
+          _recursive_: false
+          num_out: ${...num_out}
+          config:
+            layers:
+              - units: 1024
+                activation: relu
+                use_layer_norm: false
+              - units: 1024
+                activation: relu
+                use_layer_norm: false
+              - units: 512
+                activation: relu
+                use_layer_norm: false
+
+  behavior_cloning:
+    enabled: False
+
+  load_checkpoint: False
+
+  config:
+    name: Humanoid
+    env_name: rlgpu
+    multi_gpu: False
+    ppo: True
+    mixed_precision: True
+    normalize_input: False
+    normalize_value: False
+    reward_shaper:
+      scale_value: 1
+    scale_value: 1
+    value_bootstrap: True
+    normalize_advantage: True
+    gamma: 0.99
+    tau: 0.95
+    learning_rate: 2e-4
+    lr_schedule: cosine
+    scheduler_max_epochs: 10000
+    warmup_epochs: 100
+    min_lr: 1e-6
+    kl_threshold: 0.01
+    score_to_win: 20000
+    max_epochs: 10000000000
+    save_best_after: 50
+    save_frequency: 500
+    save_intermediate: True
+    print_stats: True
+    grad_norm: 1.0
+    entropy_coef: 0.0
+    truncate_grads: True
+    e_clip: 0.2
+    horizon_length: 32
+    minibatch_size: 8192
+    mini_epochs: 3
+    critic_coef: 0.0
+    actor_coef: 0.0
+    bc_coef: 0.0
+    clip_value: True
+    seq_length: 4
+    bounds_loss_coef: 0
+    pretrained_model_checkpoint: ""  # Supply the distill_vq checkpoint with --pretrained_model_checkpoint.
+    loss_coef:
+      ce_loss: 1.0
+      commit_loss: 0.0
+      perplexity: 0.0
+    device: cuda:0
+    full_experiment_name: ''
+    player:
+      games_num: 1000000
+      use_vecenv: true

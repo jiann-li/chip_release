@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion Viewer</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #ffffff; color: #172033; }
+    #viewer { position: fixed; inset: 0; }
+    #panel {
+      position: fixed; left: 12px; top: 12px; width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
+      background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(20, 30, 45, 0.18); border-radius: 12px; padding: 12px;
+      box-shadow: 0 12px 36px rgba(20,30,45,0.18); backdrop-filter: blur(8px);
+    }
+    h1 { margin: 0 0 8px; font-size: 17px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    label { font-size: 12px; color: #344057; }
+    select, input[type="number"], input[type="search"], input[type="text"] { background: #ffffff; color: #172033; border: 1px solid #b9c3d4; border-radius: 8px; padding: 6px; }
+    select { flex: 1 1 330px; min-width: 260px; }
+    input[type="search"] { flex: 1 1 220px; }
+    input[type="range"] { accent-color: #68a4ff; }
+    button { background: #eef3fb; color: #172033; border: 1px solid #b9c3d4; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+    button:hover { background: #dce8f8; }
+    #frameSlider { flex: 1 1 280px; }
+    #status { font-size: 12px; line-height: 1.45; color: #25314a; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #e8eef8; margin-right: 4px; }
+    .yes { background: #7a2f2f; color: #fff; }
+    .no { background: #28523b; color: #fff; }
+    .warn { color: #ffca66; }
+    .muted { color: #657186; }
+    #loading { color: #a06400; }
+    .wide { flex: 1 1 420px; min-width: 320px; }
+    #projectionPanel {
+      position: fixed; right: 12px; bottom: 12px; width: min(720px, calc(100vw - 24px)); max-height: min(50vh, 420px); overflow: auto;
+      background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(20, 30, 45, 0.18); border-radius: 12px; padding: 12px;
+      box-shadow: 0 12px 36px rgba(20,30,45,0.18); backdrop-filter: blur(8px);
+    }
+    #projectionPanel.hidden { display: none; }
+    #projectionCanvases { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .projection-card {
+      flex: 1 1 200px; min-width: 180px; max-width: 230px;
+      background: #f7f9fd; border: 1px solid #cfd7e6; border-radius: 10px; padding: 8px;
+    }
+    .projection-title { font-size: 12px; color: #344057; margin-bottom: 6px; }
+    .projection-canvas {
+      width: 100%; aspect-ratio: 4 / 3; display: block; border-radius: 8px; background: #ffffff; border: 1px solid #d5deec;
+    }
+    .projection-angle-label { min-width: 110px; }
+    .keybody-list {
+      display: flex; gap: 8px; flex-wrap: wrap; max-height: 180px; overflow: auto; margin-top: 8px;
+      padding: 6px; border: 1px solid #d6deeb; border-radius: 8px; background: #fbfcff;
+    }
+    .keybody-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px;
+      border: 1px solid #cfd7e6; border-radius: 999px; background: #ffffff; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewer"></div>
+  <div id="panel">
+    <h1>Motion Viewer</h1>
+    <div id="status">Loading motion list...</div>
+    <div class="row">
+      <label>Dataset <select id="datasetSelect"></select></label>
+    </div>
+    <div class="row">
+      <input id="filter" type="search" placeholder="Filter motion filenames" />
+      <select id="motionSelect"></select>
+      <button id="loadMotion">Load</button>
+    </div>
+    <details>
+      <summary>Mesh paths</summary>
+      <div class="row">
+        <label class="wide">Robot URDF <input id="robotUrdfPath" class="wide" type="text" /></label>
+        <button id="reloadRobotMesh">Reload robot mesh</button>
+      </div>
+      <div id="objectControls"></div>
+    </details>
+    <div class="row">
+      <label>Stride <input id="stride" type="number" min="1" max="500" value="5" style="width:70px" /></label>
+      <label>Max frames <input id="maxFrames" type="number" min="2" max="5000" value="300" style="width:90px" /></label>
+      <span id="loading"></span>
+    </div>
+    <details open>
+      <summary>Detection thresholds</summary>
+      <div class="row">
+        <label>Low height ratio <input id="lowHeightRatio" type="number" min="0.1" max="1.2" step="0.01" style="width:78px" /></label>
+        <label>Low height drop [m] <input id="lowHeightDrop" type="number" min="0" max="1" step="0.01" style="width:78px" /></label>
+        <label>Knee flex [rad] <input id="kneeFlexThreshold" type="number" min="0" max="3.14" step="0.01" style="width:78px" /></label>
+        <label>Torso upright cos <input id="torsoUprightCosThreshold" type="number" min="0" max="1" step="0.01" style="width:78px" /></label>
+      </div>
+      <div class="row">
+        <label>Min duration [s] <input id="minDuration" type="number" min="0" max="10" step="0.05" style="width:78px" /></label>
+        <label>Pelvis-seat offset [m] <input id="pelvisSeatOffset" type="number" min="0" max="1" step="0.01" style="width:78px" /></label>
+        <label>Support thickness [m] <input id="supportThickness" type="number" min="0.01" max="1" step="0.01" style="width:78px" /></label>
+      </div>
+      <div class="row">
+        <label>Support margin [m] <input id="supportMargin" type="number" min="0" max="2" step="0.01" style="width:78px" /></label>
+        <label>Min support size [m] <input id="minSupportSize" type="number" min="0.01" max="3" step="0.01" style="width:78px" /></label>
+        <button id="rerunDetection">Re-run detection</button>
+        <button id="resetThresholds">Reset thresholds</button>
+      </div>
+    </details>
+    <div class="row">
+      <button id="playPause">Play</button>
+      <button id="prevFrame">◀ Frame</button>
+      <button id="nextFrame">Frame ▶</button>
+      <input id="frameSlider" type="range" min="0" max="0" value="0" step="1" />
+    </div>
+    <div class="row">
+      <label>Playback FPS <span id="fpsValue">15</span></label>
+      <input id="fpsSlider" type="range" min="1" max="120" value="15" step="1" />
+      <button id="viewIso">Iso</button>
+      <button id="viewTop">Top</button>
+      <button id="viewFront">Front</button>
+      <button id="viewSide">Side</button>
+    </div>
+    <div class="row">
+      <label><input id="showPath" type="checkbox" checked /> pelvis path</label>
+      <label><input id="showSkeleton" type="checkbox" checked /> skeleton</label>
+      <label><input id="showRobotMesh" type="checkbox" checked /> G1 mesh</label>
+      <label><input id="showObjects" type="checkbox" checked /> objects</label>
+      <label><input id="showHeightmap" type="checkbox" checked /> heightmap</label>
+      <label><input id="showSupport" type="checkbox" checked /> support bbox</label>
+      <label><input id="showGrid" type="checkbox" checked /> grid</label>
+      <span class="pill">Drag rotate</span><span class="pill">Wheel zoom</span><span class="pill">Right-drag pan</span>
+    </div>
+    <div class="row">
+      <label>Heightmap size <span id="heightmapPointSizeValue">0.035</span></label>
+      <input id="heightmapPointSize" type="range" min="0.01" max="0.12" value="0.035" step="0.005" />
+      <label>Heightmap color <input id="heightmapColor" type="color" value="#37a169" /></label>
+    </div>
+    <details>
+      <summary>Key body highlights</summary>
+      <div class="row">
+        <label>Color <input id="keyBodyColor" type="color" value="#ff7a59" /></label>
+        <button id="selectAllKeyBodies">Select all</button>
+        <button id="clearKeyBodies">Clear</button>
+      </div>
+      <div id="keyBodyList" class="keybody-list"></div>
+    </details>
+    <details>
+      <summary>2D pose projections</summary>
+      <div class="row">
+        <label><input id="enable2DProjections" type="checkbox" /> enable 2D projections</label>
+        <label>Views <input id="projectionViewCount" type="number" min="1" max="8" value="3" style="width:70px" /></label>
+      </div>
+      <div id="projectionAngleControls"></div>
+    </details>
+  </div>
+  <div id="projectionPanel" class="hidden">
+    <h1>2D Pose Projections</h1>
+    <div id="projectionCanvases"></div>
+  </div>
+
+  <script type="importmap">
+    {"imports": {"three": "https://unpkg.com/three@0.164.1/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"}}
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+    const qs = id => document.getElementById(id);
+    const status = qs('status'), loading = qs('loading'), select = qs('motionSelect'), filter = qs('filter'), datasetSelect = qs('datasetSelect');
+    const robotUrdfPath = qs('robotUrdfPath'), objectControls = qs('objectControls');
+    const strideInput = qs('stride'), maxFramesInput = qs('maxFrames'), frameSlider = qs('frameSlider');
+    const fpsSlider = qs('fpsSlider'), fpsValue = qs('fpsValue'), playPause = qs('playPause');
+    const projectionPanel = qs('projectionPanel');
+    const enable2DProjections = qs('enable2DProjections');
+    const projectionViewCountInput = qs('projectionViewCount');
+    const projectionAngleControls = qs('projectionAngleControls');
+    const projectionCanvases = qs('projectionCanvases');
+    const keyBodyColorInput = qs('keyBodyColor');
+    const keyBodyList = qs('keyBodyList');
+    const selectAllKeyBodiesButton = qs('selectAllKeyBodies');
+    const clearKeyBodiesButton = qs('clearKeyBodies');
+    const thresholdInputs = {
+      low_height_ratio: qs('lowHeightRatio'),
+      low_height_drop: qs('lowHeightDrop'),
+      knee_flex_threshold: qs('kneeFlexThreshold'),
+      torso_upright_cos_threshold: qs('torsoUprightCosThreshold'),
+      min_duration: qs('minDuration'),
+      pelvis_seat_offset: qs('pelvisSeatOffset'),
+      support_thickness: qs('supportThickness'),
+      support_margin: qs('supportMargin'),
+      min_support_size: qs('minSupportSize'),
+    };
+    const heightmapPointSizeInput = qs('heightmapPointSize');
+    const heightmapPointSizeValue = qs('heightmapPointSizeValue');
+    const heightmapColorInput = qs('heightmapColor');
+    let defaultThresholds = {};
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    qs('viewer').appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+    THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.01, 1000);
+    camera.up.set(0, 0, 1);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x303040, 2.0));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    dirLight.position.set(3, -4, 6);
+    scene.add(dirLight);
+
+    let data = null, motionFiles = [], visibleFiles = [], robotModel = null, objectUrdfs = {};
+    let bodyMeshes = [], edgeLines = [], pathLine = null, sittingPathLine = null, supportGroup = null, robotMeshGroup = null, objectGroup = null, heightmapGroup = null, grid = null, keyBodyGroup = null;
+    let robotMeshItems = [], objectMeshItems = [];
+    let projectionAngles = [0, 90, 180], projectionViews = [];
+    let selectedKeyBodies = [];
+    let frameIndex = 0, playing = false, lastAdvance = performance.now();
+    const stlLoader = new STLLoader();
+    const objLoader = new OBJLoader();
+
+    const blue = new THREE.Color(0x55aaff), red = new THREE.Color(0xff5050), grey = new THREE.Color(0xaab0bd), orange = new THREE.Color(0xffb347);
+
+    function defaultKeyBodyNames() {
+      return [
+        'pelvis',
+        'pelvis_contour_link',
+        'head_mocap',
+        'head_link',
+        'left_elbow_link',
+        'right_elbow_link',
+        'left_wrist_yaw_link',
+        'right_wrist_yaw_link',
+        'left_rubber_hand',
+        'right_rubber_hand',
+        'left_knee_link',
+        'right_knee_link',
+        'left_toe_link',
+        'right_toe_link',
+      ];
+    }
+
+    function inferDefaultKeyBodySelection() {
+      if (!data?.bodyOrder?.length) return [];
+      const preferred = new Set();
+      for (const name of defaultKeyBodyNames()) {
+        const index = data.bodyOrder.indexOf(name);
+        if (index >= 0) preferred.add(index);
+      }
+      if (preferred.size) return [...preferred].sort((a, b) => a - b);
+      return data.bodyOrder.slice(0, Math.min(6, data.bodyOrder.length)).map((_, index) => index);
+    }
+
+    function normalizeSelectedKeyBodies(useDefaultIfEmpty = false) {
+      if (!data?.bodyOrder?.length) {
+        selectedKeyBodies = [];
+        return;
+      }
+      const maxIndex = data.bodyOrder.length - 1;
+      selectedKeyBodies = [...new Set(selectedKeyBodies.filter(index => Number.isInteger(index) && index >= 0 && index <= maxIndex))];
+      if (!selectedKeyBodies.length && useDefaultIfEmpty) selectedKeyBodies = inferDefaultKeyBodySelection();
+    }
+
+    function currentProjectionIndices() {
+      normalizeSelectedKeyBodies();
+      return selectedKeyBodies;
+    }
+
+    function defaultProjectionAngle(index, count) {
+      return Number((index * 360 / Math.max(count, 1)).toFixed(1));
+    }
+
+    function normalizeProjectionAngles() {
+      const count = Math.max(1, Number(projectionViewCountInput.value) || 1);
+      projectionViewCountInput.value = String(count);
+      if (projectionAngles.length > count) projectionAngles = projectionAngles.slice(0, count);
+      while (projectionAngles.length < count) projectionAngles.push(defaultProjectionAngle(projectionAngles.length, count));
+    }
+
+    function projectionBoundsForAngle(angleDeg) {
+      if (!data?.frames?.length) return { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
+      const rad = angleDeg * Math.PI / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      const indices = currentProjectionIndices();
+      if (!indices.length) return { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const frame of data.frames) {
+        for (const index of indices) {
+          const point = frame[index];
+          if (!point) continue;
+          const x = point[0] * c - point[1] * s;
+          const z = point[2];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minZ) || !Number.isFinite(maxZ)) {
+        return { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
+      }
+      const padX = Math.max((maxX - minX) * 0.1, 0.05);
+      const padZ = Math.max((maxZ - minZ) * 0.1, 0.05);
+      return { minX: minX - padX, maxX: maxX + padX, minZ: minZ - padZ, maxZ: maxZ + padZ };
+    }
+
+    function projectionPoint(point, angleDeg) {
+      const rad = angleDeg * Math.PI / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      return { x: point[0] * c - point[1] * s, z: point[2] };
+    }
+
+    function projectionCanvasPoint(point, bounds, width, height, margin) {
+      const rangeX = Math.max(bounds.maxX - bounds.minX, 1e-6);
+      const rangeZ = Math.max(bounds.maxZ - bounds.minZ, 1e-6);
+      const scale = Math.min((width - 2 * margin) / rangeX, (height - 2 * margin) / rangeZ);
+      const contentWidth = rangeX * scale;
+      const contentHeight = rangeZ * scale;
+      const offsetX = (width - contentWidth) / 2;
+      const offsetY = (height - contentHeight) / 2;
+      return {
+        x: offsetX + (point.x - bounds.minX) * scale,
+        y: height - (offsetY + (point.z - bounds.minZ) * scale),
+      };
+    }
+
+    function drawProjectionViews() {
+      if (!enable2DProjections.checked || !data?.frames?.length) return;
+      const pts = data.frames[frameIndex];
+      const highlight = data.sittingMask?.[frameIndex];
+      const indices = currentProjectionIndices();
+      const keyBodyColor = keyBodyColorInput.value;
+      for (const view of projectionViews) {
+        const { canvas, angle, bounds } = view;
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width, height = canvas.height;
+        const margin = 16;
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = '#d8e0ee';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+
+        const groundLeft = projectionCanvasPoint({ x: bounds.minX, z: bounds.minZ }, bounds, width, height, margin);
+        const groundRight = projectionCanvasPoint({ x: bounds.maxX, z: bounds.minZ }, bounds, width, height, margin);
+        ctx.strokeStyle = '#d4dae7';
+        ctx.beginPath();
+        ctx.moveTo(groundLeft.x, groundLeft.y);
+        ctx.lineTo(groundRight.x, groundRight.y);
+        ctx.stroke();
+
+        // Draw the full projected skeleton as a faint reference layer.
+        ctx.strokeStyle = highlight ? '#f3a3a3' : '#9fbbe4';
+        ctx.lineWidth = 1.5;
+        for (const [a, b] of data.edges) {
+          const pointA = pts[a];
+          const pointB = pts[b];
+          if (!pointA || !pointB) continue;
+          const pa = projectionCanvasPoint(projectionPoint(pointA, angle), bounds, width, height, margin);
+          const pb = projectionCanvasPoint(projectionPoint(pointB, angle), bounds, width, height, margin);
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = highlight ? '#f6b2b2' : '#b9cbea';
+        for (const point of pts) {
+          if (!point) continue;
+          const p = projectionCanvasPoint(projectionPoint(point, angle), bounds, width, height, margin);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = highlight ? keyBodyColor : keyBodyColor;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        for (const index of indices) {
+          const point = pts[index];
+          if (!point) continue;
+          const p = projectionCanvasPoint(projectionPoint(point, angle), bounds, width, height, margin);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    function rebuildProjectionViews() {
+      projectionCanvases.innerHTML = '';
+      projectionViews = [];
+      normalizeProjectionAngles();
+      projectionPanel.classList.toggle('hidden', !enable2DProjections.checked);
+      if (!enable2DProjections.checked || !data?.frames?.length) return;
+      for (let index = 0; index < projectionAngles.length; index++) {
+        const angle = Number(projectionAngles[index]) || 0;
+        const card = document.createElement('div');
+        card.className = 'projection-card';
+        const title = document.createElement('div');
+        title.className = 'projection-title';
+        title.textContent = `View ${index + 1} · ${angle.toFixed(1)}° · ${selectedKeyBodies.length} key bodies`;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'projection-canvas';
+        canvas.width = 220;
+        canvas.height = 165;
+        card.appendChild(title);
+        card.appendChild(canvas);
+        projectionCanvases.appendChild(card);
+        projectionViews.push({ angle, canvas, bounds: projectionBoundsForAngle(angle), title });
+      }
+      drawProjectionViews();
+    }
+
+    function renderKeyBodyControls() {
+      keyBodyList.innerHTML = '';
+      if (!data?.bodyOrder?.length) {
+        keyBodyList.innerHTML = '<span class="muted">Load a motion to configure key bodies.</span>';
+        return;
+      }
+      normalizeSelectedKeyBodies();
+      data.bodyOrder.forEach((name, index) => {
+        const label = document.createElement('label');
+        label.className = 'keybody-chip';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = selectedKeyBodies.includes(index);
+        input.onchange = () => {
+          if (input.checked) selectedKeyBodies = [...new Set([...selectedKeyBodies, index])].sort((a, b) => a - b);
+          else selectedKeyBodies = selectedKeyBodies.filter(value => value !== index);
+          normalizeSelectedKeyBodies();
+          renderKeyBodyControls();
+          rebuildKeyBodyHighlights();
+          rebuildProjectionViews();
+          updateFrame(frameIndex);
+        };
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(name));
+        keyBodyList.appendChild(label);
+      });
+    }
+
+    function rebuildKeyBodyHighlights() {
+      if (keyBodyGroup) scene.remove(keyBodyGroup);
+      keyBodyGroup = new THREE.Group();
+      scene.add(keyBodyGroup);
+      if (!data?.frames?.length) return;
+      normalizeSelectedKeyBodies();
+      const highlightRadius = Math.max(0.022, data.radius * 0.025);
+      for (const _ of selectedKeyBodies) {
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(highlightRadius, 18, 12),
+          new THREE.MeshStandardMaterial({ color: keyBodyColorInput.value, roughness: 0.4, metalness: 0.05 })
+        );
+        keyBodyGroup.add(mesh);
+      }
+    }
+
+    function renderProjectionAngleControls() {
+      normalizeProjectionAngles();
+      projectionAngleControls.innerHTML = '';
+      for (let index = 0; index < projectionAngles.length; index++) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('label');
+        label.className = 'projection-angle-label';
+        label.textContent = `View ${index + 1} angle [deg]`;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.step = '1';
+        input.min = '-360';
+        input.max = '360';
+        input.value = String(projectionAngles[index]);
+        input.style.width = '90px';
+        input.onchange = () => {
+          projectionAngles[index] = Number(input.value) || 0;
+          rebuildProjectionViews();
+        };
+        label.appendChild(input);
+        row.appendChild(label);
+        projectionAngleControls.appendChild(row);
+      }
+    }
+
+    function applyHeightmapStyle() {
+      heightmapPointSizeValue.textContent = Number(heightmapPointSizeInput.value).toFixed(3);
+      if (!heightmapGroup) return;
+      const points = heightmapGroup.children[0];
+      if (!points?.material) return;
+      points.material.size = Number(heightmapPointSizeInput.value);
+      points.material.color.set(heightmapColorInput.value);
+      points.material.needsUpdate = true;
+    }
+
+    function clearObjects() {
+      for (const obj of [...bodyMeshes, ...edgeLines, pathLine, sittingPathLine, supportGroup, robotMeshGroup, objectGroup, heightmapGroup, grid, keyBodyGroup]) {
+        if (!obj) continue;
+        scene.remove(obj);
+        obj.traverse?.(child => { child.geometry?.dispose?.(); child.material?.dispose?.(); });
+        obj.geometry?.dispose?.(); obj.material?.dispose?.();
+      }
+      bodyMeshes = []; edgeLines = []; pathLine = null; sittingPathLine = null; supportGroup = null; robotMeshGroup = null; objectGroup = null; heightmapGroup = null; robotMeshItems = []; objectMeshItems = []; grid = null; keyBodyGroup = null;
+      projectionViews = [];
+      projectionCanvases.innerHTML = '';
+    }
+
+    async function loadRobotModel(force=false) {
+      if (robotModel !== null && !force) return robotModel;
+      const params = new URLSearchParams({ urdf: robotUrdfPath.value });
+      const resp = await fetch(`/api/robot_model?${params}`);
+      if (!resp.ok) throw new Error(await resp.text());
+      robotModel = await resp.json();
+      if (robotModel.error) console.warn(robotModel.error);
+      return robotModel;
+    }
+
+    function rpyToQuaternion(rpy) {
+      // URDF origin rpy is fixed-axis roll, pitch, yaw: R = Rz(yaw) * Ry(pitch) * Rx(roll).
+      // Three.js Euler order must be ZYX for the same numeric [roll, pitch, yaw] tuple.
+      const euler = new THREE.Euler(rpy[0], rpy[1], rpy[2], 'ZYX');
+      return new THREE.Quaternion().setFromEuler(euler);
+    }
+
+    function prependTransform(parentPos, parentQuat, childPos, childQuat) {
+      return {
+        pos: parentPos.clone().add(childPos.clone().applyQuaternion(parentQuat)),
+        quat: parentQuat.clone().multiply(childQuat),
+      };
+    }
+
+    function resolveRobotVisualPose(visual, model) {
+      let link = visual.link;
+      let chainPos = new THREE.Vector3();
+      let chainQuat = new THREE.Quaternion();
+      const visited = new Set();
+      while (data.bodyOrder.indexOf(link) < 0) {
+        if (visited.has(link)) return null;
+        visited.add(link);
+        const joint = model.fixedJoints?.[link];
+        if (!joint || joint.type !== 'fixed') return null;
+        const jointPos = new THREE.Vector3(...joint.origin.xyz);
+        const jointQuat = rpyToQuaternion(joint.origin.rpy);
+        const combined = prependTransform(jointPos, jointQuat, chainPos, chainQuat);
+        chainPos = combined.pos;
+        chainQuat = combined.quat;
+        link = joint.parent;
+      }
+      const visualPos = new THREE.Vector3(...visual.origin.xyz);
+      const visualQuat = rpyToQuaternion(visual.origin.rpy);
+      const origin = prependTransform(chainPos, chainQuat, visualPos, visualQuat);
+      return { linkIndex: data.bodyOrder.indexOf(link), originPos: origin.pos, originQuat: origin.quat, trackedLink: link };
+    }
+
+    async function loadVisualObject(visual, fallbackRgba) {
+      const rgba = visual.rgba || fallbackRgba;
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
+        transparent: rgba[3] < 0.999,
+        opacity: rgba[3],
+        roughness: 0.65,
+        metalness: 0.05,
+      });
+      const meshName = (visual.mesh || visual.meshUrl || '').toLowerCase();
+      let object;
+      if (meshName.endsWith('.obj')) {
+        object = await objLoader.loadAsync(visual.meshUrl);
+        object.traverse(child => {
+          if (child.isMesh) {
+            child.material = material;
+            child.geometry?.computeVertexNormals?.();
+          }
+        });
+      } else {
+        const geometry = await stlLoader.loadAsync(visual.meshUrl);
+        geometry.computeVertexNormals();
+        object = new THREE.Mesh(geometry, material);
+      }
+      object.scale.set(...(visual.scale || [1, 1, 1]));
+      return object;
+    }
+
+    async function buildRobotMeshes() {
+      if (!data) return;
+      const model = await loadRobotModel();
+      robotMeshGroup = new THREE.Group();
+      robotMeshItems = [];
+      scene.add(robotMeshGroup);
+      const loadJobs = [];
+      for (const visual of model.visuals || []) {
+        const resolved = resolveRobotVisualPose(visual, model);
+        if (!resolved) continue;
+        loadJobs.push(loadVisualObject(visual, [0.74, 0.76, 0.78, 1.0]).then(mesh => {
+          robotMeshGroup.add(mesh);
+          robotMeshItems.push({
+            mesh,
+            linkIndex: resolved.linkIndex,
+            originPos: resolved.originPos,
+            originQuat: resolved.originQuat,
+            link: visual.link,
+            trackedLink: resolved.trackedLink,
+          });
+        }));
+      }
+      await Promise.all(loadJobs);
+      robotMeshGroup.visible = qs('showRobotMesh').checked;
+      updateFrame(frameIndex);
+    }
+
+    function renderObjectControls() {
+      objectControls.innerHTML = '';
+      if (!data || !data.objects?.length) {
+        objectControls.innerHTML = '<div class="muted">No object motion in this file.</div>';
+        return;
+      }
+      for (const obj of data.objects) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const defaultUrdf = obj.defaultUrdf || objectUrdfs[obj.name] || '';
+        row.innerHTML = `<label><input class="objectEnabled" data-object="${obj.name}" type="checkbox" checked /> ${obj.label}</label>` +
+          `<label class="wide">Object URDF <input class="objectUrdf wide" data-object="${obj.name}" type="text" value="${defaultUrdf}" /></label>` +
+          `<button class="reloadObject" data-object="${obj.name}">Reload</button>`;
+        objectControls.appendChild(row);
+      }
+      objectControls.querySelectorAll('.objectEnabled').forEach(input => input.onchange = () => updateObjectVisibility());
+      objectControls.querySelectorAll('.reloadObject').forEach(button => button.onclick = () => buildObjectMeshes().catch(e => status.textContent = `Object mesh error: ${e.message}`));
+    }
+
+    function objectUrdfFor(name) {
+      const input = objectControls.querySelector(`.objectUrdf[data-object="${name}"]`);
+      return input?.value || objectUrdfs[name] || '';
+    }
+
+    function updateObjectVisibility() {
+      const showAll = qs('showObjects').checked;
+      for (const item of objectMeshItems) {
+        const enabled = objectControls.querySelector(`.objectEnabled[data-object="${item.name}"]`)?.checked ?? true;
+        item.mesh.visible = showAll && enabled;
+      }
+    }
+
+    async function buildObjectMeshes() {
+      if (!data) return;
+      if (objectGroup) scene.remove(objectGroup);
+      objectGroup = new THREE.Group();
+      objectMeshItems = [];
+      scene.add(objectGroup);
+      const jobs = [];
+      for (const obj of data.objects || []) {
+        const urdf = objectUrdfFor(obj.name);
+        if (!urdf) continue;
+        const params = new URLSearchParams({ name: obj.name, urdf });
+        jobs.push(fetch(`/api/object_model?${params}`).then(async resp => {
+          if (!resp.ok) throw new Error(await resp.text());
+          const model = await resp.json();
+          const visualJobs = [];
+          for (const visual of model.visuals || []) {
+            visualJobs.push(loadVisualObject(visual, [0.65, 0.65, 0.65, 1.0]).then(mesh => {
+              objectGroup.add(mesh);
+              objectMeshItems.push({ name: obj.name, mesh, poses: obj.poses, originPos: new THREE.Vector3(...visual.origin.xyz), originQuat: rpyToQuaternion(visual.origin.rpy) });
+            }));
+          }
+          return Promise.all(visualJobs);
+        }));
+      }
+      await Promise.all(jobs);
+      updateFrame(frameIndex);
+      updateObjectVisibility();
+    }
+
+    function buildHeightmap() {
+      if (!data?.heightmaps?.frames?.length) return;
+      heightmapGroup = new THREE.Group();
+      scene.add(heightmapGroup);
+      const hm = data.heightmaps.frames[0];
+      const rows = hm.length, cols = hm[0].length;
+      const gridSize = data.heightmaps.gridSize || [1.6, 1.6];
+      const sizeX = Number(gridSize[0]) || 1.6, sizeY = Number(gridSize[1]) || sizeX;
+      const dx = sizeX / Math.max(rows - 1, 1), dy = sizeY / Math.max(cols - 1, 1);
+      const geom = new THREE.BufferGeometry();
+      const positions = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          // Same local grid convention as MotionHeightmapFeature:
+          // row axis is back->front local X, column axis is right->left local Y.
+          positions.push((r - (rows - 1) / 2) * dx, (c - (cols - 1) / 2) * dy, hm[r][c]);
+        }
+      }
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const pts = new THREE.Points(geom, new THREE.PointsMaterial({ color: heightmapColorInput.value, size: Number(heightmapPointSizeInput.value), transparent: true, opacity: 0.75 }));
+      heightmapGroup.add(pts);
+      heightmapGroup.visible = qs('showHeightmap').checked;
+      applyHeightmapStyle();
+    }
+
+    function yawFromQuat(q) {
+      const x = q[0], y = q[1], z = q[2], w = q[3];
+      return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+    }
+
+    function setCamera(mode='iso') {
+      if (!data) return;
+      const c = new THREE.Vector3(...data.center);
+      const r = data.radius * 2.5;
+      camera.up.set(0, 0, 1);
+      if (mode === 'top') camera.position.set(c.x, c.y - r * 0.01, c.z + r);
+      else if (mode === 'front') camera.position.set(c.x, c.y - r, c.z + r * 0.25);
+      else if (mode === 'side') camera.position.set(c.x + r, c.y, c.z + r * 0.25);
+      else camera.position.set(c.x + r, c.y - r, c.z + r * 0.75);
+      controls.target.copy(c);
+      controls.update();
+    }
+
+    function buildScene() {
+      clearObjects();
+      if (!data || !data.frames.length) return;
+      grid = new THREE.GridHelper(Math.max(2, data.radius * 3), 20, 0x9aa8bb, 0xd7dde8);
+      grid.rotation.x = Math.PI / 2;
+      scene.add(grid);
+
+      const bodyGeom = new THREE.SphereGeometry(Math.max(0.012, data.radius * 0.015), 16, 10);
+      for (let i = 0; i < data.frames[0].length; i++) {
+        const mesh = new THREE.Mesh(bodyGeom, new THREE.MeshStandardMaterial({ color: blue, roughness: 0.55 }));
+        scene.add(mesh); bodyMeshes.push(mesh);
+      }
+      for (const _ of data.edges) {
+        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+        const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: blue }));
+        scene.add(line); edgeLines.push(line);
+      }
+      pathLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(data.pelvisPath.map(p => new THREE.Vector3(p[0], p[1], p[2]))),
+        new THREE.LineBasicMaterial({ color: grey, transparent: true, opacity: 0.65 })
+      );
+      scene.add(pathLine);
+      const a = data.analysis;
+      if (a.sitting_start_frame !== null && a.sitting_end_frame !== null) {
+        const pts = data.pelvisPath.slice(a.sitting_start_frame, a.sitting_end_frame + 1).map(p => new THREE.Vector3(p[0], p[1], p[2]));
+        sittingPathLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: red }));
+        scene.add(sittingPathLine);
+      }
+      supportGroup = new THREE.Group();
+      if (data.supportBox !== null) {
+        const corners = data.supportBox.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+        for (const [i, j] of data.supportBoxEdges) {
+          supportGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([corners[i], corners[j]]), new THREE.LineBasicMaterial({ color: orange })));
+        }
+        const faces = [0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,5,1, 0,4,5, 1,6,2, 1,5,6, 2,7,3, 2,6,7, 3,4,0, 3,7,4];
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data.supportBox.flat()), 3));
+        geom.setIndex(faces); geom.computeVertexNormals();
+        supportGroup.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: orange, transparent: true, opacity: 0.22, side: THREE.DoubleSide })));
+      }
+      scene.add(supportGroup);
+      qs('showSupport').checked = true; qs('showPath').checked = true; qs('showSkeleton').checked = true; qs('showRobotMesh').checked = true; qs('showGrid').checked = true;
+      qs('showObjects').checked = true; qs('showHeightmap').checked = true;
+      frameSlider.max = String(data.frames.length - 1);
+      normalizeSelectedKeyBodies(true);
+      renderKeyBodyControls();
+      rebuildKeyBodyHighlights();
+      renderObjectControls();
+      buildHeightmap();
+      rebuildProjectionViews();
+      updateFrame(0);
+      buildRobotMeshes().catch(e => { console.error(e); status.textContent = `Robot mesh error: ${e.message}`; });
+      buildObjectMeshes().catch(e => { console.error(e); status.textContent = `Object mesh error: ${e.message}`; });
+      setCamera('iso');
+    }
+
+    function updateFrame(i) {
+      if (!data) return;
+      frameIndex = (i + data.frames.length) % data.frames.length;
+      const pts = data.frames[frameIndex];
+      const quats = data.bodyQuats?.[frameIndex];
+      const color = data.sittingMask[frameIndex] ? red : blue;
+      for (let j = 0; j < pts.length; j++) { bodyMeshes[j].position.set(pts[j][0], pts[j][1], pts[j][2]); bodyMeshes[j].material.color.copy(color); }
+      for (let k = 0; k < data.edges.length; k++) {
+        const [a, b] = data.edges[k], arr = edgeLines[k].geometry.attributes.position.array;
+        arr[0] = pts[a][0]; arr[1] = pts[a][1]; arr[2] = pts[a][2]; arr[3] = pts[b][0]; arr[4] = pts[b][1]; arr[5] = pts[b][2];
+        edgeLines[k].geometry.attributes.position.needsUpdate = true; edgeLines[k].material.color.copy(color);
+      }
+      if (quats) {
+        for (const item of robotMeshItems) {
+          const p = pts[item.linkIndex], q = quats[item.linkIndex];
+          const linkQuat = new THREE.Quaternion(q[0], q[1], q[2], q[3]);
+          const offset = item.originPos.clone().applyQuaternion(linkQuat);
+          item.mesh.position.set(p[0] + offset.x, p[1] + offset.y, p[2] + offset.z);
+          item.mesh.quaternion.copy(linkQuat).multiply(item.originQuat);
+        }
+      }
+      for (const item of objectMeshItems) {
+        const pose = item.poses?.[frameIndex];
+        if (!pose) continue;
+        const objQuat = new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]);
+        const offset = item.originPos.clone().applyQuaternion(objQuat);
+        item.mesh.position.set(pose[0] + offset.x, pose[1] + offset.y, pose[2] + offset.z);
+        item.mesh.quaternion.copy(objQuat).multiply(item.originQuat);
+      }
+      if (heightmapGroup && data.heightmaps?.frames?.[frameIndex]) {
+        const hm = data.heightmaps.frames[frameIndex];
+        const attr = heightmapGroup.children[0]?.geometry?.attributes?.position;
+        if (attr) {
+          let n = 0;
+          for (let r = 0; r < hm.length; r++) for (let c = 0; c < hm[r].length; c++) attr.array[n++ * 3 + 2] = hm[r][c];
+          attr.needsUpdate = true;
+        }
+        const root = data.heightmaps.rootPos?.[frameIndex] || data.pelvisPath[frameIndex];
+        const quat = data.heightmaps.rootQuat?.[frameIndex];
+        heightmapGroup.position.set(root[0], root[1], root[2]);
+        heightmapGroup.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), quat ? yawFromQuat(quat) : 0);
+      }
+      if (keyBodyGroup) {
+        selectedKeyBodies.forEach((bodyIndex, meshIndex) => {
+          const point = pts[bodyIndex];
+          const mesh = keyBodyGroup.children[meshIndex];
+          if (!point || !mesh) return;
+          mesh.position.set(point[0], point[1], point[2]);
+          mesh.material.color.set(keyBodyColorInput.value);
+          mesh.visible = true;
+        });
+      }
+      frameSlider.value = String(frameIndex);
+      const a = data.analysis;
+      const sit = data.sittingMask[frameIndex] ? ' <span class="pill yes">SITTING</span>' : '';
+      const support = a.requires_support ? '<span class="pill yes">support detected</span>' : '<span class="pill no">no support</span>';
+      status.innerHTML = `${support} <span class="pill">confidence ${a.confidence.toFixed(3)}</span> <span class="pill">source frame ${data.sourceFrameIds[frameIndex]}/${data.totalFrames - 1}</span>${sit}<br>` +
+        `<span class="muted">${data.file}</span><br>` +
+        `segment: ${a.sitting_start_frame ?? '-'}-${a.sitting_end_frame ?? '-'} · duration ${a.sitting_duration_s.toFixed(2)}s · ${a.reason}` +
+        (data.supportBox ? `<br><span class="warn">bbox center=[${a.support_box_center_x.toFixed(3)}, ${a.support_box_center_y.toFixed(3)}, ${a.support_box_center_z.toFixed(3)}], size=[${a.support_box_size_x.toFixed(3)}, ${a.support_box_size_y.toFixed(3)}, ${a.support_box_size_z.toFixed(3)}]</span>` : '');
+      drawProjectionViews();
+    }
+
+    function refreshSelect() {
+      const q = filter.value.toLowerCase();
+      visibleFiles = motionFiles.filter(f => f.toLowerCase().includes(q));
+      select.innerHTML = '';
+      for (const f of visibleFiles) { const opt = document.createElement('option'); opt.value = f; opt.textContent = f; select.appendChild(opt); }
+    }
+
+    async function loadMotionList() {
+      const params = new URLSearchParams();
+      if (datasetSelect.value) params.set('dataset', datasetSelect.value);
+      const resp = await fetch(`/api/motions?${params}`);
+      if (!resp.ok) throw new Error(await resp.text());
+      const payload = await resp.json();
+      motionFiles = payload.files;
+      objectUrdfs = payload.objectUrdfs || {};
+      if (!robotUrdfPath.value) robotUrdfPath.value = payload.urdf || '';
+      datasetSelect.innerHTML = '';
+      for (const ds of payload.datasets || []) {
+        const opt = document.createElement('option');
+        opt.value = ds.name; opt.textContent = `${ds.name} (${ds.count})`;
+        if (ds.name === payload.dataset) opt.selected = true;
+        datasetSelect.appendChild(opt);
+      }
+      strideInput.value = payload.defaultStride;
+      maxFramesInput.value = payload.defaultMaxFrames;
+      defaultThresholds = payload.thresholds;
+      applyThresholds(defaultThresholds);
+      refreshSelect();
+      status.textContent = `Loaded ${motionFiles.length} motion files. Select one and click Load.`;
+      if (motionFiles.length) await loadSelectedMotion();
+    }
+
+    function applyThresholds(values) {
+      for (const [key, input] of Object.entries(thresholdInputs)) {
+        input.value = values[key];
+      }
+    }
+
+    function thresholdParams() {
+      const out = {};
+      for (const [key, input] of Object.entries(thresholdInputs)) {
+        out[key] = input.value;
+      }
+      return out;
+    }
+
+    async function loadSelectedMotion() {
+      if (!select.value) return;
+      loading.textContent = 'Loading/analyzing...';
+      playing = false; playPause.textContent = 'Play';
+      const params = new URLSearchParams({ dataset: datasetSelect.value, file: select.value, stride: strideInput.value, max_frames: maxFramesInput.value, ...thresholdParams() });
+      const resp = await fetch(`/api/motion?${params}`);
+      if (!resp.ok) { loading.textContent = ''; throw new Error(await resp.text()); }
+      data = await resp.json();
+      loading.textContent = '';
+      buildScene();
+    }
+
+    datasetSelect.onchange = () => loadMotionList().catch(e => status.textContent = `Error: ${e.message}`);
+    qs('loadMotion').onclick = () => loadSelectedMotion().catch(e => status.textContent = `Error: ${e.message}`);
+    qs('rerunDetection').onclick = () => loadSelectedMotion().catch(e => status.textContent = `Error: ${e.message}`);
+    qs('resetThresholds').onclick = () => { applyThresholds(defaultThresholds); loadSelectedMotion().catch(e => status.textContent = `Error: ${e.message}`); };
+    qs('reloadRobotMesh').onclick = () => {
+      if (robotMeshGroup) { scene.remove(robotMeshGroup); robotMeshGroup = null; robotMeshItems = []; }
+      robotModel = null;
+      buildRobotMeshes().catch(e => status.textContent = `Robot mesh error: ${e.message}`);
+    };
+    keyBodyColorInput.oninput = () => {
+      if (keyBodyGroup) {
+        for (const mesh of keyBodyGroup.children) mesh.material.color.set(keyBodyColorInput.value);
+      }
+      drawProjectionViews();
+    };
+    selectAllKeyBodiesButton.onclick = () => {
+      if (!data?.bodyOrder?.length) return;
+      selectedKeyBodies = data.bodyOrder.map((_, index) => index);
+      renderKeyBodyControls();
+      rebuildKeyBodyHighlights();
+      rebuildProjectionViews();
+      updateFrame(frameIndex);
+    };
+    clearKeyBodiesButton.onclick = () => {
+      selectedKeyBodies = [];
+      normalizeSelectedKeyBodies();
+      renderKeyBodyControls();
+      rebuildKeyBodyHighlights();
+      rebuildProjectionViews();
+      updateFrame(frameIndex);
+    };
+    enable2DProjections.onchange = () => rebuildProjectionViews();
+    projectionViewCountInput.onchange = () => {
+      renderProjectionAngleControls();
+      rebuildProjectionViews();
+    };
+    for (const input of Object.values(thresholdInputs)) {
+      input.addEventListener('change', () => loadSelectedMotion().catch(e => status.textContent = `Error: ${e.message}`));
+    }
+    filter.oninput = refreshSelect;
+    playPause.onclick = () => { playing = !playing; playPause.textContent = playing ? 'Pause' : 'Play'; lastAdvance = performance.now(); };
+    qs('prevFrame').onclick = () => updateFrame(frameIndex - 1);
+    qs('nextFrame').onclick = () => updateFrame(frameIndex + 1);
+    frameSlider.oninput = () => { playing = false; playPause.textContent = 'Play'; updateFrame(Number(frameSlider.value)); };
+    fpsSlider.oninput = () => { fpsValue.textContent = fpsSlider.value; };
+    heightmapPointSizeInput.oninput = () => applyHeightmapStyle();
+    heightmapColorInput.oninput = () => applyHeightmapStyle();
+    qs('viewIso').onclick = () => setCamera('iso'); qs('viewTop').onclick = () => setCamera('top'); qs('viewFront').onclick = () => setCamera('front'); qs('viewSide').onclick = () => setCamera('side');
+    qs('showPath').onchange = e => { if (pathLine) pathLine.visible = e.target.checked; if (sittingPathLine) sittingPathLine.visible = e.target.checked; };
+    qs('showSkeleton').onchange = e => { for (const obj of [...bodyMeshes, ...edgeLines]) obj.visible = e.target.checked; };
+    qs('showRobotMesh').onchange = e => { if (robotMeshGroup) robotMeshGroup.visible = e.target.checked; };
+    qs('showObjects').onchange = () => updateObjectVisibility();
+    qs('showHeightmap').onchange = e => { if (heightmapGroup) heightmapGroup.visible = e.target.checked; };
+    qs('showSupport').onchange = e => { if (supportGroup) supportGroup.visible = e.target.checked; };
+    qs('showGrid').onchange = e => { if (grid) grid.visible = e.target.checked; };
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const fps = Math.max(1, Number(fpsSlider.value));
+      if (playing && data && now - lastAdvance >= 1000 / fps) { updateFrame(frameIndex + 1); lastAdvance = now; }
+      controls.update(); renderer.render(scene, camera);
+    }
+    renderProjectionAngleControls();
+    requestAnimationFrame(animate);
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); drawProjectionViews(); });
+    loadMotionList().catch(e => status.textContent = `Error: ${e.message}`);
+  </script>
+</body>
+</html>

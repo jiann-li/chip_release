@@ -1,0 +1,2146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Runtime Control Panel</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef2f5;
+      --panel: #ffffff;
+      --panel-soft: #f7f9fa;
+      --text: #17211c;
+      --muted: #63716a;
+      --line: #d8e0dc;
+      --line-strong: #c6d1cb;
+      --accent: #16724b;
+      --accent-hover: #0f613e;
+      --accent-soft: #e5f3ec;
+      --warn: #946019;
+      --warn-soft: #fff2d8;
+      --danger: #b33a32;
+      --danger-soft: #f8e5e2;
+      --blue: #2f67b1;
+      --blue-soft: #e5eefb;
+      --shadow: 0 10px 22px rgba(18, 31, 25, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+      min-height: 100vh;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 14px;
+      max-height: calc(100vh - 28px);
+      overflow: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .content {
+      padding: 14px;
+      display: grid;
+      grid-template-rows: auto auto auto minmax(320px, 1fr) auto auto;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    h1, h2 {
+      margin: 0;
+      font-family: inherit;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 760;
+    }
+
+    h2 {
+      font-size: 14px;
+      font-weight: 760;
+    }
+
+    .subtle {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .section {
+      display: grid;
+      gap: 9px;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-soft);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    input, select, button {
+      width: 100%;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--text);
+      padding: 8px 10px;
+      font: inherit;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(22, 114, 75, 0.14);
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 720;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    button:hover { border-color: var(--line-strong); }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.58;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .primary:hover { background: var(--accent-hover); }
+
+    .ghost {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #c9e5d6;
+    }
+
+    .warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: #edd7aa;
+    }
+
+    .danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #edc4bf;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 720;
+      color: var(--muted);
+    }
+
+    .mono, pre {
+      font-family: "IBM Plex Mono", monospace;
+    }
+
+    .big {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15px;
+      font-weight: 760;
+    }
+
+    pre {
+      margin: 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: #101815;
+      border: 1px solid var(--line);
+      color: #d9eee3;
+      overflow: auto;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .response {
+      min-height: 104px;
+    }
+
+    .viewer {
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .canvas-wrap {
+      min-height: 0;
+      overflow: auto;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.52), rgba(255,255,255,0.16)),
+        radial-gradient(circle at top left, rgba(45, 103, 177, 0.08), transparent 38%),
+        #dfe7e2;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+
+    canvas {
+      image-rendering: pixelated;
+      cursor: crosshair;
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(24, 35, 15, 0.12);
+      touch-action: none;
+      background: rgba(255, 255, 255, 0.56);
+    }
+
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .map-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .map-icon-group {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      width: 36px;
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+
+    .map-subgoal-controls {
+      display: grid;
+      grid-template-columns: minmax(120px, 180px) minmax(100px, auto) minmax(100px, auto) minmax(150px, 220px);
+      gap: 8px;
+      align-items: end;
+    }
+
+    .map-legend {
+      display: flex;
+      gap: 6px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.76);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+    }
+
+    .map-hover {
+      min-height: 18px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .render-wrap {
+      overflow: hidden;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0f1512;
+      min-height: 320px;
+      display: grid;
+      place-items: center;
+    }
+
+    .render-frame {
+      display: block;
+      width: 100%;
+      max-height: 52vh;
+      object-fit: contain;
+      background: #121712;
+    }
+
+    .command-ok { color: var(--accent); }
+    .command-busy { color: var(--blue); }
+    .command-error { color: var(--danger); }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; max-height: none; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 760px) {
+      .two-col, .three-col, .stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="panel sidebar">
+      <div>
+        <h1>Control Panel</h1>
+        <p class="subtle">Control the running environment from the browser. The panel adapts to the active task and only shows task-specific controls when the runtime exposes them.</p>
+      </div>
+
+      <section class="section">
+        <h2>Task</h2>
+        <div class="card">
+          <strong>Active Task Name</strong>
+          <div id="taskNameValue" class="mono big">-</div>
+          <div id="taskListValue" class="subtle">No task list yet.</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Playback</h2>
+        <div class="two-col">
+          <button id="pauseResumeBtn" class="warn">Pause</button>
+          <button id="stepBtn" class="ghost">Step Once</button>
+        </div>
+        <div class="two-col">
+          <button id="resetBtn" class="danger">Reset All</button>
+        </div>
+      </section>
+
+      <section class="section" id="targetsSection">
+        <h2 id="targetsTitle">Task Targets</h2>
+        <p class="subtle" id="targetsHint">Task-specific target controls. Left click sets start. Right click sets goal. Scene change only takes effect after Apply Scene or Apply Map Selection.</p>
+        <div class="three-col">
+          <label>Start X<input id="startX" type="number" step="0.01" value="1.36" /></label>
+          <label>Start Y<input id="startY" type="number" step="0.01" value="-0.26" /></label>
+          <label>Start Z<input id="startZ" type="number" step="0.01" value="0.016" /></label>
+        </div>
+        <label>Start Yaw (rad)<input id="startYaw" type="number" step="0.01" value="0.00" /></label>
+        <div class="three-col">
+          <label>Goal X<input id="goalX" type="number" step="0.01" value="-1.30" /></label>
+          <label>Goal Y<input id="goalY" type="number" step="0.01" value="-2.16" /></label>
+          <label>Goal Z<input id="goalZ" type="number" step="0.01" value="0.016" /></label>
+        </div>
+        <button id="applyTargetsBtn" class="primary">Apply XYZ</button>
+        <div class="two-col">
+          <button id="applyMapSelectionBtn" class="primary">Apply Map Selection</button>
+          <button id="clearMapSelectionBtn" class="ghost">Clear Map Selection</button>
+        </div>
+      </section>
+
+      <section class="section" id="objectTaskSection" style="display:none">
+        <h2 id="objectTaskTitle">Object Task Controls</h2>
+        <p class="subtle" id="objectTaskHint">Adjust the initial robot pose, initial object pose, move goal, and runtime text annotation for scene navigate-move-object tasks.</p>
+        <div class="three-col">
+          <label>Robot X<input id="objectTaskRobotX" type="number" step="0.01" value="0.00" /></label>
+          <label>Robot Y<input id="objectTaskRobotY" type="number" step="0.01" value="0.00" /></label>
+          <label>Robot Z<input id="objectTaskRobotZ" type="number" step="0.01" value="0.00" /></label>
+        </div>
+        <label>Robot Yaw (rad)<input id="objectTaskRobotYaw" type="number" step="0.01" value="0.00" /></label>
+        <div class="three-col">
+          <label>Object X<input id="objectTaskObjectX" type="number" step="0.01" value="0.00" /></label>
+          <label>Object Y<input id="objectTaskObjectY" type="number" step="0.01" value="0.00" /></label>
+          <label>Object Z<input id="objectTaskObjectZ" type="number" step="0.01" value="0.00" /></label>
+        </div>
+        <label>Object Yaw (rad)<input id="objectTaskObjectYaw" type="number" step="0.01" value="0.00" /></label>
+        <div class="three-col">
+          <label>Goal X<input id="objectTaskGoalX" type="number" step="0.01" value="0.00" /></label>
+          <label>Goal Y<input id="objectTaskGoalY" type="number" step="0.01" value="0.00" /></label>
+          <label>Goal Z<input id="objectTaskGoalZ" type="number" step="0.01" value="0.00" /></label>
+        </div>
+        <label>Text Annotation<select id="objectTaskTextSelect"></select></label>
+        <button id="applyObjectTaskBtn" class="primary">Apply Object Task Controls</button>
+      </section>
+
+      <section class="section" id="sceneSection">
+        <h2 id="sceneTitle">Environment Layout</h2>
+        <label>Scene Index<select id="sceneSelect"></select></label>
+        <div class="two-col">
+          <button id="loadSceneBtn" class="ghost">Load Scene Map</button>
+          <button id="applySceneBtn" class="primary">Apply Scene</button>
+        </div>
+      </section>
+
+      <section class="section" id="taskParamsSection">
+        <h2 id="taskParamsTitle">Task Parameters</h2>
+        <div class="two-col">
+          <label>Position Threshold<input id="positionThreshold" type="number" step="0.01" value="0.10" /></label>
+          <label>Success Dwell<input id="successDwellTime" type="number" step="0.1" value="2.5" /></label>
+        </div>
+        <div class="two-col">
+          <label>Start Clearance<input id="startClearanceRadius" type="number" step="0.01" value="0.30" /></label>
+          <label>Goal Clearance<input id="goalClearanceRadius" type="number" step="0.01" value="0.15" /></label>
+        </div>
+        <div class="two-col">
+          <label>Sampling Mode
+            <select id="samplingMode">
+              <option value="sample">sample</option>
+              <option value="fixed">fixed</option>
+            </select>
+          </label>
+          <label>Terminate On Collision
+            <select id="terminateOnCollision">
+              <option value="true">true</option>
+              <option value="false">false</option>
+            </select>
+          </label>
+        </div>
+        <button id="applyParamsBtn" class="primary">Apply Params</button>
+      </section>
+
+      <section class="section">
+        <h2>Recording</h2>
+        <label>Output Dir<input id="recordingDir" type="text" placeholder="outputs/runtime_recordings/manual_run" /></label>
+        <button id="recordToggleBtn" class="primary">Start Recording</button>
+      </section>
+
+      <section class="section" id="viewerSection">
+        <h2>Viewer</h2>
+        <label>Viewer Env Index<input id="viewerEnvIndex" type="number" min="0" step="1" value="0" /></label>
+        <label>Origin Type
+          <select id="viewerOriginType">
+            <option value="world">world</option>
+            <option value="env">env</option>
+            <option value="asset_root">asset_root</option>
+          </select>
+        </label>
+        <div class="triple">
+          <label>Eye X<input id="viewerEyeX" type="number" step="0.01" value="0.00" /></label>
+          <label>Eye Y<input id="viewerEyeY" type="number" step="0.01" value="-1.50" /></label>
+          <label>Eye Z<input id="viewerEyeZ" type="number" step="0.01" value="7.00" /></label>
+        </div>
+        <div class="triple">
+          <label>Look-at X<input id="viewerLookatX" type="number" step="0.01" value="0.00" /></label>
+          <label>Look-at Y<input id="viewerLookatY" type="number" step="0.01" value="0.00" /></label>
+          <label>Look-at Z<input id="viewerLookatZ" type="number" step="0.01" value="0.00" /></label>
+        </div>
+        <label>Disable Auto Camera On Apply
+          <select id="viewerDisableAuto">
+            <option value="true">true</option>
+            <option value="false">false</option>
+          </select>
+        </label>
+        <label id="viewerLockLabel">Lock Current Pose
+          <select id="viewerLockPose">
+            <option value="false">false</option>
+            <option value="true">true</option>
+          </select>
+        </label>
+        <button id="applyViewerBtn" class="primary">Apply Viewer</button>
+      </section>
+    </aside>
+
+    <main class="panel content">
+      <div>
+        <h2>Live State</h2>
+        <p class="subtle" id="statusLine">Waiting for state...</p>
+      </div>
+
+      <section class="stats">
+        <div class="card"><strong>Paused</strong><div id="pausedValue" class="mono big">-</div></div>
+        <div class="card"><strong>Task Name</strong><div id="taskNameCardValue" class="mono big">-</div></div>
+        <div class="card"><strong>Reward Mean</strong><div id="rewardValue" class="mono big">-</div></div>
+        <div class="card"><strong>Done Count</strong><div id="doneValue" class="mono big">-</div></div>
+        <div class="card"><strong>Recording</strong><div id="recordingValue" class="mono big">-</div></div>
+      </section>
+
+      <section class="section viewer" id="renderSection">
+        <div>
+          <h2>Render Frame</h2>
+          <p class="subtle" id="renderStatus">Waiting for render frame...</p>
+        </div>
+        <div class="render-wrap">
+          <img id="renderFrame" class="render-frame" alt="Latest environment render frame" />
+        </div>
+      </section>
+
+      <section class="section viewer" id="sceneMapSection">
+        <div>
+          <h2 id="sceneMapTitle">Environment Map</h2>
+          <p class="subtle" id="mapStatus">Loading scene map...</p>
+        </div>
+        <div class="map-toolbar">
+          <div class="subtle" id="sceneMeta">No scene loaded.</div>
+          <div class="map-legend">
+            <span class="legend-chip"><span class="legend-dot" style="background:#2469d0"></span>robot</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#ffa12b"></span>task target</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#1aa260"></span>start</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#6a5acd"></span>object</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#c62828"></span>goal</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#36454f"></span>subgoal</span>
+          </div>
+        </div>
+        <div class="map-actions">
+          <div class="map-icon-group" aria-label="Map zoom controls">
+            <button id="mapZoomOutBtn" class="icon-btn" type="button" title="Zoom out">−</button>
+            <button id="mapZoomFitBtn" class="icon-btn" type="button" title="Fit map">Fit</button>
+            <button id="mapZoomInBtn" class="icon-btn" type="button" title="Zoom in">+</button>
+          </div>
+          <div class="map-subgoal-controls" id="subgoalControls">
+            <label>Subgoal Phase<select id="subgoalPhaseSelect"><option value="">current</option></select></label>
+            <button id="addSubgoalBtn" class="ghost" type="button">Add Subgoal</button>
+            <button id="clearSubgoalsBtn" class="ghost" type="button">Clear Subgoals</button>
+            <label>Switch Distance (m)<input id="subgoalSwitchDistance" type="number" step="0.01" value="0.30" /></label>
+          </div>
+        </div>
+        <div id="mapHoverValue" class="map-hover">Hover the map to inspect cells. Drag start, goal, or the start yaw handle.</div>
+        <div id="canvasWrap" class="canvas-wrap">
+          <canvas id="mapCanvas"></canvas>
+        </div>
+        <div class="status-grid">
+          <div class="card"><strong>Start Cell</strong><div id="startCellValue" class="mono">unset</div></div>
+          <div class="card"><strong>Goal Cell</strong><div id="goalCellValue" class="mono">unset</div></div>
+          <div class="card"><strong>Current Scene</strong><div id="currentSceneValue" class="mono">-</div></div>
+        </div>
+      </section>
+
+      <section class="section" hidden style="display:none">
+        <h2>Task Snapshot</h2>
+        <pre id="taskView">No data yet.</pre>
+      </section>
+
+      <section class="section" hidden style="display:none">
+        <h2>Last Response</h2>
+        <pre id="responseView" class="response">No requests yet.</pre>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const els = {
+      statusLine: document.getElementById('statusLine'),
+      pausedValue: document.getElementById('pausedValue'),
+      rewardValue: document.getElementById('rewardValue'),
+      doneValue: document.getElementById('doneValue'),
+      recordingValue: document.getElementById('recordingValue'),
+      taskNameValue: document.getElementById('taskNameValue'),
+      taskNameCardValue: document.getElementById('taskNameCardValue'),
+      taskListValue: document.getElementById('taskListValue'),
+      taskView: document.getElementById('taskView'),
+      responseView: document.getElementById('responseView'),
+      targetsTitle: document.getElementById('targetsTitle'),
+      targetsHint: document.getElementById('targetsHint'),
+      objectTaskTitle: document.getElementById('objectTaskTitle'),
+      objectTaskHint: document.getElementById('objectTaskHint'),
+      sceneTitle: document.getElementById('sceneTitle'),
+      taskParamsTitle: document.getElementById('taskParamsTitle'),
+      sceneMapTitle: document.getElementById('sceneMapTitle'),
+      renderSection: document.getElementById('renderSection'),
+      renderStatus: document.getElementById('renderStatus'),
+      renderFrame: document.getElementById('renderFrame'),
+      targetsSection: document.getElementById('targetsSection'),
+      objectTaskSection: document.getElementById('objectTaskSection'),
+      sceneSection: document.getElementById('sceneSection'),
+      taskParamsSection: document.getElementById('taskParamsSection'),
+      viewerSection: document.getElementById('viewerSection'),
+      sceneMapSection: document.getElementById('sceneMapSection'),
+      subgoalControls: document.getElementById('subgoalControls'),
+      mapStatus: document.getElementById('mapStatus'),
+      sceneMeta: document.getElementById('sceneMeta'),
+      mapHoverValue: document.getElementById('mapHoverValue'),
+      canvasWrap: document.getElementById('canvasWrap'),
+      mapCanvas: document.getElementById('mapCanvas'),
+      startCellValue: document.getElementById('startCellValue'),
+      goalCellValue: document.getElementById('goalCellValue'),
+      currentSceneValue: document.getElementById('currentSceneValue'),
+      pauseResumeBtn: document.getElementById('pauseResumeBtn'),
+      stepBtn: document.getElementById('stepBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      applyTargetsBtn: document.getElementById('applyTargetsBtn'),
+      applyObjectTaskBtn: document.getElementById('applyObjectTaskBtn'),
+      applyMapSelectionBtn: document.getElementById('applyMapSelectionBtn'),
+      clearMapSelectionBtn: document.getElementById('clearMapSelectionBtn'),
+      addSubgoalBtn: document.getElementById('addSubgoalBtn'),
+      clearSubgoalsBtn: document.getElementById('clearSubgoalsBtn'),
+      subgoalPhaseSelect: document.getElementById('subgoalPhaseSelect'),
+      applyParamsBtn: document.getElementById('applyParamsBtn'),
+      recordToggleBtn: document.getElementById('recordToggleBtn'),
+      sceneSelect: document.getElementById('sceneSelect'),
+      loadSceneBtn: document.getElementById('loadSceneBtn'),
+      applySceneBtn: document.getElementById('applySceneBtn'),
+      mapZoomOutBtn: document.getElementById('mapZoomOutBtn'),
+      mapZoomFitBtn: document.getElementById('mapZoomFitBtn'),
+      mapZoomInBtn: document.getElementById('mapZoomInBtn'),
+      startX: document.getElementById('startX'),
+      startY: document.getElementById('startY'),
+      startZ: document.getElementById('startZ'),
+      goalX: document.getElementById('goalX'),
+      goalY: document.getElementById('goalY'),
+      goalZ: document.getElementById('goalZ'),
+      objectTaskRobotX: document.getElementById('objectTaskRobotX'),
+      objectTaskRobotY: document.getElementById('objectTaskRobotY'),
+      objectTaskRobotZ: document.getElementById('objectTaskRobotZ'),
+      objectTaskRobotYaw: document.getElementById('objectTaskRobotYaw'),
+      objectTaskObjectX: document.getElementById('objectTaskObjectX'),
+      objectTaskObjectY: document.getElementById('objectTaskObjectY'),
+      objectTaskObjectZ: document.getElementById('objectTaskObjectZ'),
+      objectTaskObjectYaw: document.getElementById('objectTaskObjectYaw'),
+      objectTaskGoalX: document.getElementById('objectTaskGoalX'),
+      objectTaskGoalY: document.getElementById('objectTaskGoalY'),
+      objectTaskGoalZ: document.getElementById('objectTaskGoalZ'),
+      objectTaskTextSelect: document.getElementById('objectTaskTextSelect'),
+      startYaw: document.getElementById('startYaw'),
+      positionThreshold: document.getElementById('positionThreshold'),
+      successDwellTime: document.getElementById('successDwellTime'),
+      startClearanceRadius: document.getElementById('startClearanceRadius'),
+      goalClearanceRadius: document.getElementById('goalClearanceRadius'),
+      subgoalSwitchDistance: document.getElementById('subgoalSwitchDistance'),
+      samplingMode: document.getElementById('samplingMode'),
+      terminateOnCollision: document.getElementById('terminateOnCollision'),
+      recordingDir: document.getElementById('recordingDir'),
+      viewerEnvIndex: document.getElementById('viewerEnvIndex'),
+      viewerOriginType: document.getElementById('viewerOriginType'),
+      viewerEyeX: document.getElementById('viewerEyeX'),
+      viewerEyeY: document.getElementById('viewerEyeY'),
+      viewerEyeZ: document.getElementById('viewerEyeZ'),
+      viewerLookatX: document.getElementById('viewerLookatX'),
+      viewerLookatY: document.getElementById('viewerLookatY'),
+      viewerLookatZ: document.getElementById('viewerLookatZ'),
+      viewerDisableAuto: document.getElementById('viewerDisableAuto'),
+      viewerLockLabel: document.getElementById('viewerLockLabel'),
+      viewerLockPose: document.getElementById('viewerLockPose'),
+      applyViewerBtn: document.getElementById('applyViewerBtn'),
+    };
+
+    const ctx = els.mapCanvas.getContext('2d');
+    const state = {
+      scenes: [],
+      scenePayload: null,
+      selectedSceneIndex: 0,
+      startCell: null,
+      objectStartCell: null,
+      goalCell: null,
+      subgoalCells: [],
+      activeSubgoalIndex: 0,
+      subgoalAddMode: false,
+      lastState: null,
+      lastRenderSeq: -1,
+      renderObjectUrl: null,
+      renderStreamActive: false,
+      renderStreamFailed: false,
+      displayScale: 2,
+      mapZoom: 1,
+      startYaw: 0,
+      objectStartYaw: 0,
+      dragMode: null,
+      hoverTarget: null,
+      hoverCell: null,
+      sceneReloadTimer: null,
+      liveGoalUpdateTimer: null,
+      liveGoalRequestInFlight: false,
+      pendingLiveGoalPayload: null,
+      commandBusy: false,
+      objectTaskSelectionDirty: false,
+      routes: {
+        state: '/api/state',
+        scenes: '/api/scenes',
+        scene: '/api/scene',
+        renderFrame: '/api/render',
+        renderStream: '/api/render_stream',
+        setTargets: '/api/task/set_targets',
+        setSubgoals: '/api/task/set_subgoals',
+        setParams: '/api/task/set_params',
+        setScene: '/api/task/set_scene',
+        setObjectControls: '/api/task/set_object_controls',
+        setViewer: '/api/viewer/set',
+      },
+    };
+
+    const commandButtons = [
+      els.pauseResumeBtn,
+      els.stepBtn,
+      els.resetBtn,
+      els.applyTargetsBtn,
+      els.applyObjectTaskBtn,
+      els.applyMapSelectionBtn,
+      els.addSubgoalBtn,
+      els.clearSubgoalsBtn,
+      els.applyParamsBtn,
+      els.applySceneBtn,
+      els.recordToggleBtn,
+      els.applyViewerBtn,
+      els.mapZoomOutBtn,
+      els.mapZoomFitBtn,
+      els.mapZoomInBtn,
+    ];
+
+    function setCommandBusy(busy) {
+      state.commandBusy = busy;
+      for (const button of commandButtons) {
+        button.disabled = busy;
+      }
+    }
+
+    function syncPauseResumeButton(paused) {
+      els.pauseResumeBtn.textContent = paused ? 'Resume' : 'Pause';
+      els.pauseResumeBtn.className = paused ? 'primary' : 'warn';
+    }
+
+    function syncRecordingButton(recordingEnabled) {
+      els.recordToggleBtn.textContent = recordingEnabled ? 'Stop Recording' : 'Start Recording';
+      els.recordToggleBtn.className = recordingEnabled ? 'danger' : 'primary';
+    }
+
+    function syncSubgoalAddButton() {
+      els.addSubgoalBtn.textContent = state.subgoalAddMode ? 'Adding Subgoal...' : 'Add Subgoal';
+      els.addSubgoalBtn.className = state.subgoalAddMode ? 'primary' : 'ghost';
+    }
+
+    function normalizeAngle(angle) {
+      let value = angle;
+      while (value <= -Math.PI) value += Math.PI * 2;
+      while (value > Math.PI) value -= Math.PI * 2;
+      return value;
+    }
+
+    function getDisplayScale(gridWidth, gridHeight) {
+      const wrapWidth = Math.max(els.canvasWrap.clientWidth - 20, 240);
+      const wrapHeight = Math.max(els.canvasWrap.clientHeight - 20, 240);
+      const fitScale = Math.floor(Math.min(wrapWidth / gridWidth, wrapHeight / gridHeight));
+      const baseScale = Math.max(3, Math.min(12, Number.isFinite(fitScale) ? fitScale : 3));
+      return Math.max(2, Math.min(32, Math.round(baseScale * state.mapZoom)));
+    }
+
+    function setCommandStatus(message, className = '') {
+      els.statusLine.textContent = message;
+      els.statusLine.className = `subtle ${className}`.trim();
+    }
+
+    function setResponse(payload) {
+      els.responseView.textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function setVisible(element, visible) {
+      element.style.display = visible ? '' : 'none';
+    }
+
+    function syncViewerLockVisibility() {
+      const originType = els.viewerOriginType ? els.viewerOriginType.value : 'world';
+      const locked = els.viewerLockPose ? els.viewerLockPose.value === 'true' : false;
+      setVisible(els.viewerLockLabel, originType === 'asset_root' || locked);
+    }
+
+    function applyCapabilities(controlPanel) {
+      const caps = controlPanel?.capabilities || {};
+      const hasSceneMap = Boolean(caps.scene_map);
+      const hasTargets = Boolean(caps.task_targets);
+      const hasTaskParams = Boolean(caps.task_parameters);
+      const hasObjectTaskControls = Boolean(caps.object_task_controls);
+      const hasSubgoals = Boolean(caps.navigation_subgoals);
+      setVisible(els.targetsSection, hasTargets);
+      setVisible(els.objectTaskSection, hasObjectTaskControls);
+      setVisible(els.sceneSection, Boolean(caps.scene_selection));
+      setVisible(els.taskParamsSection, hasTaskParams);
+      setVisible(els.subgoalControls, hasSubgoals);
+      setVisible(els.viewerSection, Boolean(caps.viewer_control));
+      setVisible(els.sceneMapSection, hasSceneMap);
+      setVisible(els.renderSection, Boolean(caps.render_frame));
+
+      if (controlPanel?.routes) {
+        state.routes = {
+          state: controlPanel.routes.state || state.routes.state,
+          scenes: controlPanel.routes.scenes || state.routes.scenes,
+          scene: controlPanel.routes.scene || state.routes.scene,
+          renderFrame: controlPanel.routes.render_frame || state.routes.renderFrame,
+          renderStream: controlPanel.routes.render_stream || state.routes.renderStream,
+          setTargets: controlPanel.routes.set_targets || state.routes.setTargets,
+          setSubgoals: controlPanel.routes.set_subgoals || state.routes.setSubgoals,
+          setParams: controlPanel.routes.set_params || state.routes.setParams,
+          setScene: controlPanel.routes.set_scene || state.routes.setScene,
+          setObjectControls: controlPanel.routes.set_object_controls || state.routes.setObjectControls,
+          setViewer: controlPanel.routes.set_viewer || state.routes.setViewer,
+        };
+      }
+    }
+
+    function applyTaskLabels(taskName) {
+      const label = taskName && taskName !== '-' ? taskName : 'Task';
+      els.targetsTitle.textContent = `${label} Targets`;
+      els.taskParamsTitle.textContent = `${label} Parameters`;
+      els.sceneTitle.textContent = 'Environment Layout';
+      els.sceneMapTitle.textContent = 'Environment Map';
+      els.targetsHint.textContent = `Controls for ${label}. Left click sets start. Right click sets goal. Scene change only takes effect after Apply Scene or Apply Map Selection.`;
+    }
+
+    function numberValue(input) {
+      return Number.parseFloat(input.value);
+    }
+
+    function setNumericInputIfIdle(input, value, digits = 2) {
+      if (document.activeElement === input || value === null || value === undefined || Number.isNaN(Number(value))) {
+        return;
+      }
+      input.value = Number(value).toFixed(digits);
+    }
+
+    function syncSelectOptions(select, options, selectedIndex = null) {
+      const nextOptions = Array.isArray(options) ? options : [];
+      const currentValues = Array.from(select.options).map((option) => option.textContent);
+      const needsRebuild = currentValues.length !== nextOptions.length || currentValues.some((value, index) => value !== nextOptions[index]);
+      if (needsRebuild) {
+        select.innerHTML = '';
+        nextOptions.forEach((optionText, index) => {
+          const option = document.createElement('option');
+          option.value = String(index);
+          option.textContent = optionText;
+          select.appendChild(option);
+        });
+      }
+      if (selectedIndex !== null && selectedIndex !== undefined && document.activeElement !== select) {
+        select.value = String(selectedIndex);
+      }
+    }
+
+    async function postJson(url, payload = {}) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      setResponse(data);
+      if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    async function getJson(url) {
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    function formatBytes(value) {
+      if (!Number.isFinite(value)) {
+        return '-';
+      }
+      if (value < 1024) {
+        return `${value} B`;
+      }
+      if (value < 1024 * 1024) {
+        return `${(value / 1024).toFixed(1)} KB`;
+      }
+      return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderFrameStatusText(frameState, sizeFallback = null) {
+      const shape = Array.isArray(frameState.shape) ? frameState.shape.join('x') : '-';
+      const encoding = frameState.encoding || '-';
+      const sizeValue = Number(frameState.size_bytes || sizeFallback);
+      const size = formatBytes(sizeValue);
+      const mode = state.renderStreamActive && !state.renderStreamFailed ? 'stream' : 'single';
+      return `mode=${mode} frame=${frameState.seq} shape=${shape} encoding=${encoding} size=${size} captured=${frameState.captured_at || '-'}`;
+    }
+
+    function startRenderStream(force = false) {
+      if (!state.routes.renderStream || (state.renderStreamActive && !force)) {
+        return;
+      }
+      if (state.renderObjectUrl !== null) {
+        URL.revokeObjectURL(state.renderObjectUrl);
+        state.renderObjectUrl = null;
+      }
+      state.renderStreamFailed = false;
+      state.renderStreamActive = true;
+      els.renderFrame.onerror = () => {
+        state.renderStreamFailed = true;
+        state.renderStreamActive = false;
+        els.renderStatus.textContent = 'Render stream disconnected; falling back to single-frame refresh.';
+        refreshRenderFrame(null, true).catch(() => {});
+      };
+      els.renderFrame.src = `${state.routes.renderStream}?t=${Date.now()}`;
+    }
+
+    async function refreshRenderFrame(renderFrameState = null, force = false) {
+      const frameState = renderFrameState || state.lastState?.render_frame;
+      if (!frameState?.available) {
+        els.renderStatus.textContent = frameState?.last_error || 'No render frame available yet.';
+        return;
+      }
+      if (state.routes.renderStream && !state.renderStreamFailed) {
+        startRenderStream(force);
+        state.lastRenderSeq = frameState.seq;
+        els.renderStatus.textContent = renderFrameStatusText(frameState);
+        return;
+      }
+      if (!force && frameState.seq === state.lastRenderSeq) {
+        return;
+      }
+
+      const response = await fetch(`${state.routes.renderFrame}?seq=${frameState.seq}&t=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) {
+        els.renderStatus.textContent = `Render refresh failed: HTTP ${response.status}`;
+        return;
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      if (state.renderObjectUrl !== null) {
+        URL.revokeObjectURL(state.renderObjectUrl);
+      }
+      state.renderObjectUrl = objectUrl;
+      state.lastRenderSeq = frameState.seq;
+      els.renderFrame.src = objectUrl;
+      els.renderStatus.textContent = renderFrameStatusText(frameState, blob.size);
+    }
+
+    function findCommand(snapshot, commandId) {
+      return (snapshot.recent_commands || []).find((command) => command.id === commandId) || null;
+    }
+
+    async function waitForCommand(commandId, timeoutMs = 10000) {
+      const startedAt = performance.now();
+      while (performance.now() - startedAt < timeoutMs) {
+        const snapshot = await refreshState();
+        const command = findCommand(snapshot, commandId);
+        if (command?.status === 'applied') {
+          setCommandStatus(`Command #${commandId} applied: ${command.name}`, 'command-ok');
+          return snapshot;
+        }
+        if (command?.status === 'failed') {
+          throw new Error(command.error || `Command #${commandId} failed.`);
+        }
+        setCommandStatus(`Command #${commandId} ${command?.status || 'queued'}...`, 'command-busy');
+        await new Promise((resolve) => setTimeout(resolve, 180));
+      }
+      throw new Error(`Command #${commandId} did not finish within ${timeoutMs}ms.`);
+    }
+
+    async function submitCommand(url, payload = {}, options = {}) {
+      setCommandBusy(true);
+      try {
+        setCommandStatus('Submitting command...', 'command-busy');
+        const response = await postJson(url, payload);
+        const commandId = response.command?.id;
+        if (commandId !== undefined) {
+          setCommandStatus(`Command #${commandId} queued.`, 'command-busy');
+          await waitForCommand(commandId, options.timeoutMs || 10000);
+        } else {
+          await refreshState();
+        }
+        if (options.reloadScenes) {
+          await refreshScenes();
+        }
+        if (options.reloadMap && !els.sceneMapSection.hidden) {
+          await loadScene(state.lastState?.current_scene_index ?? state.selectedSceneIndex);
+        }
+        await refreshRenderFrame(null, state.renderStreamFailed);
+      } catch (error) {
+        setCommandStatus(error.message, 'command-error');
+        setResponse({ ok: false, error: error.message });
+      } finally {
+        setCommandBusy(false);
+      }
+    }
+
+    async function postLiveGoalUpdate(request) {
+      try {
+        const response = await postJson(request.url, request.payload);
+        const commandId = response.command?.id;
+        if (commandId !== undefined) {
+          setCommandStatus(`Live goal command #${commandId} queued.`, 'command-busy');
+        }
+      } catch (error) {
+        setCommandStatus(`Live goal update failed: ${error.message}`, 'command-error');
+      }
+    }
+
+    async function submitSubgoals(options = {}) {
+      const subgoals = state.subgoalCells.map((cell) => ({ cell }));
+      const payload = {
+        scene_index: Number.parseInt(els.sceneSelect.value, 10),
+        subgoals,
+        switch_distance: numberValue(els.subgoalSwitchDistance),
+        reset_after: Boolean(options.resetAfter),
+      };
+      if (els.subgoalPhaseSelect.value !== '') {
+        payload.phase_index = Number.parseInt(els.subgoalPhaseSelect.value, 10);
+      }
+      return submitCommand(state.routes.setSubgoals, payload, { reloadMap: true });
+    }
+
+    function flushPendingLiveGoalUpdate() {
+      if (state.liveGoalRequestInFlight || state.pendingLiveGoalPayload === null) {
+        return;
+      }
+      const payload = state.pendingLiveGoalPayload;
+      state.pendingLiveGoalPayload = null;
+      state.liveGoalRequestInFlight = true;
+      postLiveGoalUpdate(payload)
+        .finally(() => {
+          state.liveGoalRequestInFlight = false;
+          if (state.pendingLiveGoalPayload !== null) {
+            flushPendingLiveGoalUpdate();
+          }
+        });
+    }
+
+    function scheduleLiveGoalUpdate() {
+      if (!state.scenePayload || !state.goalCell || state.dragMode !== 'goal') {
+        return;
+      }
+      if (state.liveGoalUpdateTimer !== null) {
+        clearTimeout(state.liveGoalUpdateTimer);
+      }
+      const isObjectTask = Boolean(state.lastState?.task?.object_controls);
+      state.pendingLiveGoalPayload = isObjectTask
+        ? {
+            url: state.routes.setObjectControls,
+            payload: {
+              scene_index: Number.parseInt(els.sceneSelect.value, 10),
+              goal_cell: state.goalCell,
+              live_update: true,
+              reset_after: false,
+            },
+          }
+        : {
+            url: state.routes.setTargets,
+            payload: {
+              scene_index: Number.parseInt(els.sceneSelect.value, 10),
+              goal_cell: state.goalCell,
+              live_update: true,
+              reset_after: false,
+            },
+          };
+      state.liveGoalUpdateTimer = window.setTimeout(() => {
+        state.liveGoalUpdateTimer = null;
+        flushPendingLiveGoalUpdate();
+      }, 80);
+    }
+
+    function syncNumericFieldsFromMap() {
+      if (state.scenePayload === null) {
+        return;
+      }
+      const sceneOrigin = state.scenePayload.scene_origin_w;
+      const frame = state.scenePayload.scene_local_frame;
+      const voxel = state.scenePayload.voxel_size;
+
+      if (state.startCell) {
+        const startZ = state.scenePayload.heightmap[state.startCell.i][state.startCell.j];
+        els.startX.value = (sceneOrigin[0] + frame.x_min + state.startCell.i * voxel).toFixed(3);
+        els.startY.value = (sceneOrigin[1] + frame.y_min + state.startCell.j * voxel).toFixed(3);
+        els.startZ.value = (sceneOrigin[2] + startZ).toFixed(3);
+        els.startYaw.value = state.startYaw.toFixed(3);
+        els.objectTaskRobotX.value = els.startX.value;
+        els.objectTaskRobotY.value = els.startY.value;
+        els.objectTaskRobotZ.value = els.startZ.value;
+        els.objectTaskRobotYaw.value = state.startYaw.toFixed(3);
+      }
+
+      if (state.objectStartCell) {
+        const objectZ = state.scenePayload.heightmap[state.objectStartCell.i][state.objectStartCell.j];
+        els.objectTaskObjectX.value = (sceneOrigin[0] + frame.x_min + state.objectStartCell.i * voxel).toFixed(3);
+        els.objectTaskObjectY.value = (sceneOrigin[1] + frame.y_min + state.objectStartCell.j * voxel).toFixed(3);
+        els.objectTaskObjectZ.value = (sceneOrigin[2] + objectZ).toFixed(3);
+        els.objectTaskObjectYaw.value = state.objectStartYaw.toFixed(3);
+      }
+
+      if (state.goalCell) {
+        const goalZ = state.scenePayload.heightmap[state.goalCell.i][state.goalCell.j];
+        els.goalX.value = (sceneOrigin[0] + frame.x_min + state.goalCell.i * voxel).toFixed(3);
+        els.goalY.value = (sceneOrigin[1] + frame.y_min + state.goalCell.j * voxel).toFixed(3);
+        els.goalZ.value = (sceneOrigin[2] + goalZ).toFixed(3);
+        els.objectTaskGoalX.value = els.goalX.value;
+        els.objectTaskGoalY.value = els.goalY.value;
+        els.objectTaskGoalZ.value = els.goalZ.value;
+      }
+    }
+
+    function prettyCell(cell, label) {
+      if (!cell || !state.scenePayload) {
+        return 'unset';
+      }
+      const z = state.scenePayload.heightmap[cell.i][cell.j];
+      const clearance = state.scenePayload.clearance_map[cell.i][cell.j];
+      const yawText = label === 'start' ? ` yaw=${state.startYaw.toFixed(2)}` : '';
+      return `${label}[${cell.i}, ${cell.j}] z=${z.toFixed(3)} clr=${clearance.toFixed(3)}${yawText}`;
+    }
+
+    function describeHoverCell(cell) {
+      if (!cell || !state.scenePayload) {
+        return 'Hover the map to inspect cells. Drag start, goal, or the start yaw handle.';
+      }
+      const z = state.scenePayload.heightmap[cell.i][cell.j];
+      const clearance = state.scenePayload.clearance_map[cell.i][cell.j];
+      const startOk = Boolean(state.scenePayload.start_valid_mask[cell.i][cell.j]);
+      const goalOk = Boolean(state.scenePayload.goal_valid_mask[cell.i][cell.j]);
+      const hoverText = state.hoverTarget ? ` target=${state.hoverTarget}` : ' target=cell';
+      return `cell[${cell.i}, ${cell.j}] z=${z.toFixed(3)} clearance=${clearance.toFixed(3)} start_ok=${startOk} goal_ok=${goalOk}${hoverText}`;
+    }
+
+    function updateCellInfo() {
+      els.startCellValue.textContent = prettyCell(state.startCell, 'start');
+      els.goalCellValue.textContent = prettyCell(state.goalCell, 'goal');
+      syncNumericFieldsFromMap();
+    }
+
+    function pickCell(rawI, rawJ) {
+      if (!state.scenePayload) {
+        return null;
+      }
+      const gridHeight = state.scenePayload.heightmap.length;
+      const gridWidth = state.scenePayload.heightmap[0].length;
+      return {
+        i: Math.max(0, Math.min(rawI, gridHeight - 1)),
+        j: Math.max(0, Math.min(rawJ, gridWidth - 1)),
+      };
+    }
+
+    function lerpColor(from, to, t) {
+      return [
+        Math.round(from[0] + (to[0] - from[0]) * t),
+        Math.round(from[1] + (to[1] - from[1]) * t),
+        Math.round(from[2] + (to[2] - from[2]) * t),
+      ];
+    }
+
+    function colorForValue(norm) {
+      let color;
+      if (norm < 0.25) {
+        color = lerpColor([22, 58, 92], [55, 110, 142], norm / 0.25);
+      } else if (norm < 0.5) {
+        color = lerpColor([55, 110, 142], [196, 173, 120], (norm - 0.25) / 0.25);
+      } else if (norm < 0.75) {
+        color = lerpColor([196, 173, 120], [103, 142, 89], (norm - 0.5) / 0.25);
+      } else {
+        color = lerpColor([103, 142, 89], [231, 235, 226], (norm - 0.75) / 0.25);
+      }
+      return color;
+    }
+
+    function gridToDisplayCell(cell) {
+      if (!cell || !state.scenePayload) {
+        return null;
+      }
+      const gridWidth = state.scenePayload.heightmap[0].length;
+      return {
+        x: cell.i,
+        y: gridWidth - 1 - cell.j,
+      };
+    }
+
+    function displayToGridCell(displayX, displayY) {
+      if (!state.scenePayload) {
+        return null;
+      }
+      const gridHeight = state.scenePayload.heightmap.length;
+      const gridWidth = state.scenePayload.heightmap[0].length;
+      return {
+        i: Math.max(0, Math.min(gridHeight - 1, displayX)),
+        j: Math.max(0, Math.min(gridWidth - 1, gridWidth - 1 - displayY)),
+      };
+    }
+
+    function worldToGridCell(positionW) {
+      if (!state.scenePayload || !Array.isArray(positionW) || positionW.length < 2) {
+        return null;
+      }
+      const origin = state.scenePayload.scene_origin_w;
+      const frame = state.scenePayload.scene_local_frame;
+      const voxel = state.scenePayload.voxel_size;
+      const localX = positionW[0] - origin[0];
+      const localY = positionW[1] - origin[1];
+      const rawI = Math.round((localX - frame.x_min) / voxel);
+      const rawJ = Math.round((localY - frame.y_min) / voxel);
+      return pickCell(rawI, rawJ);
+    }
+
+    function getSelectedSubgoalPhaseKey(task = state.lastState?.task) {
+      if (!task) {
+        return null;
+      }
+      if (els.subgoalPhaseSelect.value === '') {
+        const currentPhaseIndex = task.subgoal_phase_index;
+        return currentPhaseIndex === null || currentPhaseIndex === undefined ? null : String(currentPhaseIndex);
+      }
+      return String(els.subgoalPhaseSelect.value);
+    }
+
+    function getSelectedSubgoalPhaseState(task = state.lastState?.task) {
+      const phaseKey = getSelectedSubgoalPhaseKey(task);
+      if (!phaseKey || !task?.phase_subgoals) {
+        return null;
+      }
+      return task.phase_subgoals[phaseKey] || null;
+    }
+
+    function syncMapEntitiesFromState(snapshot) {
+      if (!state.scenePayload || !snapshot) {
+        return false;
+      }
+
+      const selectedSceneIndex = state.scenePayload.scene?.index;
+      const isCurrentScene = selectedSceneIndex === snapshot.current_scene_index;
+      const nextRobotGrid = isCurrentScene ? worldToGridCell(snapshot.robot_root_pos_w) : null;
+      const nextTargetGrid = isCurrentScene ? worldToGridCell(snapshot.task?.target_pos_w) : null;
+      const objectControls = isCurrentScene ? snapshot.task?.object_controls : null;
+      const nextStartCell = objectControls?.robot_start_pos_w ? worldToGridCell(objectControls.robot_start_pos_w) : state.startCell;
+      const nextObjectStartCell = objectControls?.object_start_pos_w ? worldToGridCell(objectControls.object_start_pos_w) : state.objectStartCell;
+      const nextGoalCell = objectControls?.goal_pos_w ? worldToGridCell(objectControls.goal_pos_w) : state.goalCell;
+      const selectedPhaseSubgoalState = isCurrentScene ? getSelectedSubgoalPhaseState(snapshot.task) : null;
+      const nextSubgoalCells = isCurrentScene
+        ? ((selectedPhaseSubgoalState?.subgoals || snapshot.task?.subgoals || []).map((subgoal) => worldToGridCell(subgoal)).filter((cell) => cell !== null))
+        : [];
+
+      const robotChanged = JSON.stringify(state.scenePayload.robot_grid) !== JSON.stringify(nextRobotGrid);
+      const targetChanged = JSON.stringify(state.scenePayload.target_grid) !== JSON.stringify(nextTargetGrid);
+      const startChanged = !state.objectTaskSelectionDirty && state.dragMode !== 'start' && JSON.stringify(state.startCell) !== JSON.stringify(nextStartCell);
+      const objectStartChanged = !state.objectTaskSelectionDirty && state.dragMode !== 'object_start' && JSON.stringify(state.objectStartCell) !== JSON.stringify(nextObjectStartCell);
+      const goalSelectionChanged = !state.objectTaskSelectionDirty && state.dragMode !== 'goal' && JSON.stringify(state.goalCell) !== JSON.stringify(nextGoalCell);
+      const canSyncSubgoals = !(state.dragMode && state.dragMode.startsWith('subgoal:'));
+      const subgoalsChanged = canSyncSubgoals && JSON.stringify(state.subgoalCells) !== JSON.stringify(nextSubgoalCells);
+
+      if (robotChanged) {
+        state.scenePayload.robot_grid = nextRobotGrid;
+      }
+      if (targetChanged) {
+        state.scenePayload.target_grid = nextTargetGrid;
+      }
+      if (startChanged) {
+        state.startCell = nextStartCell;
+      }
+      if (objectStartChanged) {
+        state.objectStartCell = nextObjectStartCell;
+      }
+      if (goalSelectionChanged) {
+        state.goalCell = nextGoalCell;
+      }
+      if (subgoalsChanged) {
+        state.subgoalCells = nextSubgoalCells;
+      }
+      if (canSyncSubgoals) {
+        const activeIndex = selectedPhaseSubgoalState?.active_subgoal_index ?? snapshot.task?.active_subgoal_index;
+        if (typeof activeIndex === 'number') {
+          state.activeSubgoalIndex = activeIndex;
+        }
+      }
+      return robotChanged || targetChanged || startChanged || objectStartChanged || goalSelectionChanged || subgoalsChanged;
+    }
+
+    function canvasPointFromEvent(event) {
+      const rect = els.mapCanvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) / state.displayScale,
+        y: (event.clientY - rect.top) / state.displayScale,
+      };
+    }
+
+    function distanceSquared(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      return dx * dx + dy * dy;
+    }
+
+    function getYawHandleDisplayCell(cell, yaw) {
+      const displayCell = gridToDisplayCell(cell);
+      if (!displayCell) {
+        return null;
+      }
+      const handleRadius = 5.5;
+      return {
+        x: displayCell.x + 0.5 + Math.cos(yaw) * handleRadius,
+        y: displayCell.y + 0.5 - Math.sin(yaw) * handleRadius,
+      };
+    }
+
+    function getStartHandleDisplayCell() {
+      return getYawHandleDisplayCell(state.startCell, state.startYaw);
+    }
+
+    function getObjectStartHandleDisplayCell() {
+      return getYawHandleDisplayCell(state.objectStartCell, state.objectStartYaw);
+    }
+
+    function getSubgoalDisplayCell(index) {
+      return gridToDisplayCell(state.subgoalCells[index]);
+    }
+
+    function updateStartYawFromPointer(point) {
+      const startDisplay = gridToDisplayCell(state.startCell);
+      if (!startDisplay) {
+        return;
+      }
+      const centerX = startDisplay.x + 0.5;
+      const centerY = startDisplay.y + 0.5;
+      state.startYaw = normalizeAngle(Math.atan2(centerY - point.y, point.x - centerX));
+      els.startYaw.value = state.startYaw.toFixed(3);
+      els.objectTaskRobotYaw.value = state.startYaw.toFixed(3);
+      if (state.lastState?.task?.object_controls) {
+        state.objectTaskSelectionDirty = true;
+      }
+    }
+
+    function updateObjectStartYawFromPointer(point) {
+      const objectDisplay = gridToDisplayCell(state.objectStartCell);
+      if (!objectDisplay) {
+        return;
+      }
+      const centerX = objectDisplay.x + 0.5;
+      const centerY = objectDisplay.y + 0.5;
+      state.objectStartYaw = normalizeAngle(Math.atan2(centerY - point.y, point.x - centerX));
+      els.objectTaskObjectYaw.value = state.objectStartYaw.toFixed(3);
+      state.objectTaskSelectionDirty = true;
+    }
+
+    function hitTestDragTarget(point) {
+      const startDisplay = gridToDisplayCell(state.startCell);
+      const objectStartDisplay = gridToDisplayCell(state.objectStartCell);
+      const goalDisplay = gridToDisplayCell(state.goalCell);
+      const handleDisplay = getStartHandleDisplayCell();
+      const objectHandleDisplay = getObjectStartHandleDisplayCell();
+      const markerThreshold = Math.max(0.9, 14 / state.displayScale);
+      const handleThreshold = Math.max(0.7, 10 / state.displayScale);
+      const markerThresholdSq = markerThreshold * markerThreshold;
+      const handleThresholdSq = handleThreshold * handleThreshold;
+
+      if (startDisplay && distanceSquared(point, { x: startDisplay.x + 0.5, y: startDisplay.y + 0.5 }) <= markerThresholdSq) {
+        return 'start';
+      }
+      if (objectStartDisplay && distanceSquared(point, { x: objectStartDisplay.x + 0.5, y: objectStartDisplay.y + 0.5 }) <= markerThresholdSq) {
+        return 'object_start';
+      }
+      if (goalDisplay && distanceSquared(point, { x: goalDisplay.x + 0.5, y: goalDisplay.y + 0.5 }) <= markerThresholdSq) {
+        return 'goal';
+      }
+      for (let index = 0; index < state.subgoalCells.length; index += 1) {
+        const subgoalDisplay = getSubgoalDisplayCell(index);
+        if (subgoalDisplay && distanceSquared(point, { x: subgoalDisplay.x + 0.5, y: subgoalDisplay.y + 0.5 }) <= markerThresholdSq) {
+          return `subgoal:${index}`;
+        }
+      }
+      if (handleDisplay && distanceSquared(point, handleDisplay) <= handleThresholdSq) {
+        return 'start_yaw';
+      }
+      if (objectHandleDisplay && distanceSquared(point, objectHandleDisplay) <= handleThresholdSq) {
+        return 'object_start_yaw';
+      }
+      return null;
+    }
+
+    function updateMapPointerState(point) {
+      if (!state.scenePayload) {
+        return;
+      }
+      const dragTarget = hitTestDragTarget(point);
+      state.hoverTarget = dragTarget;
+      const gridCell = displayToGridCell(Math.floor(point.x), Math.floor(point.y));
+      state.hoverCell = gridCell;
+      els.mapCanvas.style.cursor = state.dragMode
+        ? (state.dragMode === 'start_yaw' || state.dragMode === 'object_start_yaw' ? 'grabbing' : 'move')
+        : dragTarget === 'start_yaw' || dragTarget === 'object_start_yaw'
+          ? 'alias'
+          : dragTarget
+            ? 'grab'
+            : 'crosshair';
+      els.mapHoverValue.textContent = describeHoverCell(gridCell);
+    }
+
+    function updateDraggedSelection(point) {
+      if (!state.scenePayload || !state.dragMode) {
+        return;
+      }
+      if (state.dragMode === 'start_yaw') {
+        updateStartYawFromPointer(point);
+        drawMap();
+        return;
+      }
+      if (state.dragMode === 'object_start_yaw') {
+        updateObjectStartYawFromPointer(point);
+        drawMap();
+        return;
+      }
+
+      const gridCell = displayToGridCell(Math.floor(point.x), Math.floor(point.y));
+      if (!gridCell) {
+        return;
+      }
+      if (state.dragMode === 'start') {
+        state.startCell = pickCell(gridCell.i, gridCell.j);
+        if (state.lastState?.task?.object_controls) {
+          state.objectTaskSelectionDirty = true;
+        }
+      } else if (state.dragMode === 'object_start') {
+        state.objectStartCell = pickCell(gridCell.i, gridCell.j);
+        state.objectTaskSelectionDirty = true;
+      } else if (state.dragMode === 'goal') {
+        state.goalCell = pickCell(gridCell.i, gridCell.j);
+        scheduleLiveGoalUpdate();
+      } else if (state.dragMode.startsWith('subgoal:')) {
+        const index = Number.parseInt(state.dragMode.split(':')[1], 10);
+        if (Number.isInteger(index) && index >= 0 && index < state.subgoalCells.length) {
+          state.subgoalCells[index] = pickCell(gridCell.i, gridCell.j);
+        }
+      }
+      drawMap();
+    }
+
+    function drawMarker(cell, fillStyle, options = {}) {
+      if (!cell) return;
+      const displayCell = gridToDisplayCell(cell);
+      if (!displayCell) return;
+      const centerX = (displayCell.x + 0.5) * state.displayScale;
+      const centerY = (displayCell.y + 0.5) * state.displayScale;
+      const isActive = state.dragMode === options.dragKey || state.hoverTarget === options.dragKey;
+      const isHandleActive = options.handleDragKey
+        ? state.dragMode === options.handleDragKey || state.hoverTarget === options.handleDragKey
+        : isActive;
+
+      if (options.yaw !== undefined) {
+        const handleDistance = state.displayScale * 5.5;
+        const handleX = centerX + Math.cos(options.yaw) * handleDistance;
+        const handleY = centerY - Math.sin(options.yaw) * handleDistance;
+        ctx.strokeStyle = isHandleActive ? 'rgba(255,255,255,1)' : 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = isHandleActive ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(handleX, handleY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff7d1';
+        ctx.beginPath();
+        ctx.arc(handleX, handleY, Math.max(4, state.displayScale * 1.05), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2d2418';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      if (isActive) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, Math.max(9, state.displayScale * 2.4), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = fillStyle;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, Math.max(5, state.displayScale * 1.45), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (options.label) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `${Math.max(10, state.displayScale * 1.6)}px "IBM Plex Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(options.label, centerX, centerY);
+      }
+    }
+
+    function drawMap() {
+      const payload = state.scenePayload;
+      if (!payload) return;
+
+      const heightmap = payload.heightmap;
+      const gridWidth = heightmap[0].length;
+      const gridHeight = heightmap.length;
+      const displayWidth = gridHeight;
+      const displayHeight = gridWidth;
+      state.displayScale = getDisplayScale(displayWidth, displayHeight);
+      els.mapCanvas.width = displayWidth * state.displayScale;
+      els.mapCanvas.height = displayHeight * state.displayScale;
+
+      let minVal = Infinity;
+      let maxVal = -Infinity;
+      for (const row of heightmap) {
+        for (const value of row) {
+          minVal = Math.min(minVal, value);
+          maxVal = Math.max(maxVal, value);
+        }
+      }
+      const range = Math.max(maxVal - minVal, 1e-6);
+
+      const image = ctx.createImageData(els.mapCanvas.width, els.mapCanvas.height);
+      for (let i = 0; i < gridHeight; i += 1) {
+        for (let j = 0; j < gridWidth; j += 1) {
+          const norm = (heightmap[i][j] - minVal) / range;
+          const [r, g, b] = colorForValue(norm);
+          const displayX = i;
+          const displayY = gridWidth - 1 - j;
+          for (let di = 0; di < state.displayScale; di += 1) {
+            for (let dj = 0; dj < state.displayScale; dj += 1) {
+              const pixelIndex = (((displayY * state.displayScale + di) * els.mapCanvas.width) + (displayX * state.displayScale + dj)) * 4;
+              image.data[pixelIndex] = r;
+              image.data[pixelIndex + 1] = g;
+              image.data[pixelIndex + 2] = b;
+              image.data[pixelIndex + 3] = 255;
+            }
+          }
+        }
+      }
+
+      ctx.putImageData(image, 0, 0);
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= displayWidth; x += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x * state.displayScale + 0.5, 0);
+        ctx.lineTo(x * state.displayScale + 0.5, els.mapCanvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= displayHeight; y += 8) {
+        ctx.beginPath();
+        ctx.moveTo(0, y * state.displayScale + 0.5);
+        ctx.lineTo(els.mapCanvas.width, y * state.displayScale + 0.5);
+        ctx.stroke();
+      }
+
+      if (state.subgoalCells.length > 0) {
+        ctx.strokeStyle = 'rgba(54, 69, 79, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([state.displayScale * 1.4, state.displayScale * 1.1]);
+        ctx.beginPath();
+        const startDisplay = gridToDisplayCell(state.startCell);
+        if (startDisplay) {
+          ctx.moveTo((startDisplay.x + 0.5) * state.displayScale, (startDisplay.y + 0.5) * state.displayScale);
+          for (const cell of state.subgoalCells) {
+            const displayCell = gridToDisplayCell(cell);
+            if (displayCell) {
+              ctx.lineTo((displayCell.x + 0.5) * state.displayScale, (displayCell.y + 0.5) * state.displayScale);
+            }
+          }
+          const goalDisplay = gridToDisplayCell(state.goalCell);
+          if (goalDisplay) {
+            ctx.lineTo((goalDisplay.x + 0.5) * state.displayScale, (goalDisplay.y + 0.5) * state.displayScale);
+          }
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      drawMarker(payload.robot_grid, '#2469d0', { label: 'R' });
+      drawMarker(payload.target_grid, '#ffa12b', { label: 'T' });
+      drawMarker(state.startCell, '#1aa260', { yaw: state.startYaw, label: 'S', dragKey: 'start', handleDragKey: 'start_yaw' });
+      if (state.lastState?.task?.object_controls) {
+        drawMarker(state.objectStartCell, '#6a5acd', {
+          yaw: state.objectStartYaw,
+          label: 'O',
+          dragKey: 'object_start',
+          handleDragKey: 'object_start_yaw',
+        });
+      }
+      state.subgoalCells.forEach((cell, index) => {
+        drawMarker(cell, index === state.activeSubgoalIndex ? '#22313a' : '#5b6b73', {
+          label: String(index + 1),
+          dragKey: `subgoal:${index}`,
+        });
+      });
+      drawMarker(state.goalCell, '#c62828', { label: 'G', dragKey: 'goal' });
+
+      const layoutName = payload.scene.file_name || payload.scene.name;
+      els.sceneMeta.textContent = `scene=${payload.scene.index} layout=${layoutName} size=${payload.scene_local_frame.x_size}x${payload.scene_local_frame.y_size} voxel=${payload.voxel_size.toFixed(3)}m`;
+      els.mapStatus.textContent = state.lastState?.task?.object_controls
+        ? 'Drag green robot start, violet object start, and red target goal directly on the map. Both start markers expose yaw handles; orange T shows the current live target when available.'
+        : 'Drag green start, dark numbered subgoals, and red final goal directly on the map. The robot advances to the next subgoal when it comes within the configured switch distance; orange T shows the current live target.';
+      els.mapHoverValue.textContent = describeHoverCell(state.hoverCell);
+      updateCellInfo();
+    }
+
+    async function refreshScenes() {
+      const data = await getJson(state.routes.scenes);
+      state.scenes = data.scenes || [];
+      state.selectedSceneIndex = data.current_scene_index ?? 0;
+      els.sceneSelect.innerHTML = '';
+      for (const scene of state.scenes) {
+        const option = document.createElement('option');
+        option.value = String(scene.index);
+        option.textContent = `${scene.index}: ${scene.file_name || scene.name}`;
+        if (scene.index === state.selectedSceneIndex) {
+          option.selected = true;
+        }
+        els.sceneSelect.appendChild(option);
+      }
+      els.currentSceneValue.textContent = String(data.current_scene_index ?? '-');
+    }
+
+    async function loadScene(sceneIndex = null) {
+      if (sceneIndex !== null) {
+        state.selectedSceneIndex = sceneIndex;
+      } else {
+        state.selectedSceneIndex = Number.parseInt(els.sceneSelect.value, 10);
+      }
+      const startClearance = numberValue(els.startClearanceRadius);
+      const goalClearance = numberValue(els.goalClearanceRadius);
+      els.mapStatus.textContent = `Recomputing map with start_clearance=${startClearance.toFixed(2)} goal_clearance=${goalClearance.toFixed(2)}...`;
+      const data = await getJson(`${state.routes.scene}?scene_index=${state.selectedSceneIndex}&start_clearance=${startClearance}&goal_clearance=${goalClearance}`);
+      state.scenePayload = data;
+      state.startCell = data.robot_grid || state.startCell;
+      state.objectStartCell = state.objectStartCell || null;
+      state.goalCell = data.target_grid || state.goalCell;
+      state.subgoalCells = (data.subgoal_grids || []).map((item) => item.grid).filter((cell) => cell !== null);
+      const activeSubgoal = (data.subgoal_grids || []).find((item) => item.is_active);
+      state.activeSubgoalIndex = activeSubgoal ? activeSubgoal.index : 0;
+      state.startYaw = Number.parseFloat(els.startYaw.value || '0') || 0;
+      state.hoverCell = null;
+      state.hoverTarget = null;
+      syncSubgoalAddButton();
+      drawMap();
+    }
+
+    function scheduleSceneReloadFromClearance() {
+      if (!state.scenePayload || state.commandBusy) {
+        return;
+      }
+      if (state.sceneReloadTimer !== null) {
+        clearTimeout(state.sceneReloadTimer);
+      }
+      els.mapStatus.textContent = 'Clearance changed. Recomputing map...';
+      state.sceneReloadTimer = window.setTimeout(() => {
+        state.sceneReloadTimer = null;
+        loadScene(state.selectedSceneIndex).catch((error) => {
+          setCommandStatus(`Map recompute failed: ${error.message}`, 'command-error');
+        });
+      }, 180);
+    }
+
+    async function refreshState() {
+      try {
+        const response = await fetch(state.routes.state, { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+        state.lastState = data;
+
+        applyCapabilities(data.control_panel);
+        const taskName = data.active_task_name || data.task?.task_name || '-';
+        const taskList = data.control_panel?.available_task_names || [];
+
+        els.pausedValue.textContent = String(data.paused);
+        syncPauseResumeButton(Boolean(data.paused));
+        syncRecordingButton(Boolean(data.recording?.enabled));
+        applyTaskLabels(taskName);
+        els.taskNameValue.textContent = String(taskName);
+        els.taskNameCardValue.textContent = String(taskName);
+        els.taskListValue.textContent = taskList.length > 0 ? `available: ${taskList.join(', ')}` : 'No task list available.';
+        els.rewardValue.textContent = Number(data.reward_mean || 0).toFixed(3);
+        els.doneValue.textContent = String(data.done_count ?? '-');
+        els.recordingValue.textContent = data.recording?.enabled ? `on (${data.recording.frame_index})` : 'off';
+        els.currentSceneValue.textContent = String(data.current_scene_index ?? '-');
+        els.taskView.textContent = JSON.stringify({
+          state_seq: data.state_seq,
+          command_queue_size: data.command_queue_size,
+          recent_commands: data.recent_commands,
+          render_frame: data.render_frame,
+          viewer: data.viewer,
+          robot_root_pos_w: data.robot_root_pos_w,
+          task: data.task,
+          last_error: data.last_error,
+          info_keys: data.info_keys,
+          recording: data.recording,
+        }, null, 2);
+
+        const mode = data.task?.sampling_mode || '-';
+        const target = data.task?.target_pos_w ? data.task.target_pos_w.map((v) => Number(v).toFixed(3)).join(', ') : 'unset';
+        if (Array.isArray(data.task?.fixed_start_yaw) && data.task.fixed_start_yaw.length > 0) {
+          state.startYaw = Number(data.task.fixed_start_yaw[0]) || 0;
+        }
+        if (typeof data.task?.subgoal_switch_distance === 'number' && document.activeElement !== els.subgoalSwitchDistance) {
+          els.subgoalSwitchDistance.value = Number(data.task.subgoal_switch_distance).toFixed(2);
+        }
+        if (Array.isArray(data.task?.subgoal_supported_phases)) {
+          const currentValue = els.subgoalPhaseSelect.value;
+          els.subgoalPhaseSelect.innerHTML = '<option value="">current</option>';
+          for (const phase of data.task.subgoal_supported_phases) {
+            const option = document.createElement('option');
+            option.value = String(phase.phase_index);
+            option.textContent = `phase ${phase.phase_index}: ${phase.label}`;
+            els.subgoalPhaseSelect.appendChild(option);
+          }
+          const phaseValues = Array.from(els.subgoalPhaseSelect.options).map((option) => option.value);
+          const fallbackValue = data.task.subgoal_phase_index === null || data.task.subgoal_phase_index === undefined
+            ? ''
+            : String(data.task.subgoal_phase_index);
+          const targetValue = phaseValues.includes(currentValue) ? currentValue : fallbackValue;
+          if (document.activeElement !== els.subgoalPhaseSelect) {
+            els.subgoalPhaseSelect.value = targetValue;
+          }
+          const selectedPhaseState = getSelectedSubgoalPhaseState(data.task);
+          if (selectedPhaseState && typeof selectedPhaseState.switch_distance === 'number' && document.activeElement !== els.subgoalSwitchDistance) {
+            els.subgoalSwitchDistance.value = Number(selectedPhaseState.switch_distance).toFixed(2);
+          }
+        } else if (els.subgoalPhaseSelect.options.length !== 1 || els.subgoalPhaseSelect.options[0].value !== '') {
+          els.subgoalPhaseSelect.innerHTML = '<option value="">current</option>';
+        }
+        if (typeof data.task?.position_threshold === 'number') {
+          setNumericInputIfIdle(els.positionThreshold, data.task.position_threshold, 3);
+        }
+        if (typeof data.task?.success_dwell_time === 'number') {
+          setNumericInputIfIdle(els.successDwellTime, data.task.success_dwell_time, 2);
+        }
+        if (typeof data.task?.start_clearance_radius === 'number') {
+          setNumericInputIfIdle(els.startClearanceRadius, data.task.start_clearance_radius, 2);
+        }
+        if (typeof data.task?.goal_clearance_radius === 'number') {
+          setNumericInputIfIdle(els.goalClearanceRadius, data.task.goal_clearance_radius, 2);
+        }
+        if (document.activeElement !== els.samplingMode && typeof data.task?.sampling_mode === 'string') {
+          els.samplingMode.value = data.task.sampling_mode === 'fixed' ? 'fixed' : 'sample';
+        }
+        if (document.activeElement !== els.terminateOnCollision && typeof data.task?.terminate_on_collision === 'boolean') {
+          els.terminateOnCollision.value = data.task.terminate_on_collision ? 'true' : 'false';
+        }
+        if (data.viewer) {
+          if (data.viewer.eye && data.viewer.eye.length >= 3) {
+            setNumericInputIfIdle(els.viewerEyeX, data.viewer.eye[0]);
+            setNumericInputIfIdle(els.viewerEyeY, data.viewer.eye[1]);
+            setNumericInputIfIdle(els.viewerEyeZ, data.viewer.eye[2]);
+          }
+          if (data.viewer.lookat && data.viewer.lookat.length >= 3) {
+            setNumericInputIfIdle(els.viewerLookatX, data.viewer.lookat[0]);
+            setNumericInputIfIdle(els.viewerLookatY, data.viewer.lookat[1]);
+            setNumericInputIfIdle(els.viewerLookatZ, data.viewer.lookat[2]);
+          }
+          if (document.activeElement !== els.viewerEnvIndex && data.viewer.env_index !== null && data.viewer.env_index !== undefined) {
+            els.viewerEnvIndex.value = String(data.viewer.env_index);
+          }
+          if (document.activeElement !== els.viewerOriginType && typeof data.viewer.origin_type === 'string' && data.viewer.origin_type.length > 0) {
+            els.viewerOriginType.value = data.viewer.origin_type;
+          }
+          if (document.activeElement !== els.viewerDisableAuto && typeof data.viewer.camera_controller_enabled === 'boolean') {
+            els.viewerDisableAuto.value = data.viewer.camera_controller_enabled ? 'false' : 'true';
+          }
+          if (document.activeElement !== els.viewerLockPose && typeof data.viewer.locked_to_current_pose === 'boolean') {
+            els.viewerLockPose.value = data.viewer.locked_to_current_pose ? 'true' : 'false';
+          }
+          syncViewerLockVisibility();
+        }
+        const objectControls = data.task?.object_controls;
+        if (objectControls) {
+          if (Array.isArray(objectControls.robot_start_pos_w) && objectControls.robot_start_pos_w.length >= 3) {
+            setNumericInputIfIdle(els.objectTaskRobotX, objectControls.robot_start_pos_w[0], 3);
+            setNumericInputIfIdle(els.objectTaskRobotY, objectControls.robot_start_pos_w[1], 3);
+            setNumericInputIfIdle(els.objectTaskRobotZ, objectControls.robot_start_pos_w[2], 3);
+          }
+          if (typeof objectControls.robot_start_yaw === 'number') {
+            if (!state.objectTaskSelectionDirty && state.dragMode !== 'start_yaw') {
+              state.startYaw = normalizeAngle(objectControls.robot_start_yaw);
+            }
+            setNumericInputIfIdle(els.objectTaskRobotYaw, objectControls.robot_start_yaw, 3);
+          }
+          if (Array.isArray(objectControls.object_start_pos_w) && objectControls.object_start_pos_w.length >= 3) {
+            setNumericInputIfIdle(els.objectTaskObjectX, objectControls.object_start_pos_w[0], 3);
+            setNumericInputIfIdle(els.objectTaskObjectY, objectControls.object_start_pos_w[1], 3);
+            setNumericInputIfIdle(els.objectTaskObjectZ, objectControls.object_start_pos_w[2], 3);
+          }
+          if (typeof objectControls.object_start_yaw === 'number') {
+            if (!state.objectTaskSelectionDirty && state.dragMode !== 'object_start_yaw') {
+              state.objectStartYaw = normalizeAngle(objectControls.object_start_yaw);
+            }
+            setNumericInputIfIdle(els.objectTaskObjectYaw, objectControls.object_start_yaw, 3);
+          }
+          if (Array.isArray(objectControls.goal_pos_w) && objectControls.goal_pos_w.length >= 3) {
+            setNumericInputIfIdle(els.objectTaskGoalX, objectControls.goal_pos_w[0], 3);
+            setNumericInputIfIdle(els.objectTaskGoalY, objectControls.goal_pos_w[1], 3);
+            setNumericInputIfIdle(els.objectTaskGoalZ, objectControls.goal_pos_w[2], 3);
+          }
+          syncSelectOptions(els.objectTaskTextSelect, objectControls.text_options, objectControls.selected_text_index);
+          const phaseLabel = objectControls.current_phase_task_name || '-';
+          const objectLabel = objectControls.object_name || 'object';
+          els.objectTaskTitle.textContent = `Object Task Controls · ${objectLabel}`;
+          els.objectTaskHint.textContent = `Phase ${objectControls.current_phase_index ?? '-'}: ${phaseLabel}. Drag green robot start, violet object start, and their yaw handles on the map, then Apply to write fixed starts, target goal, and text annotation.`;
+        }
+        const latestCommand = (data.recent_commands || []).slice(-1)[0];
+        const commandText = latestCommand ? ` command=#${latestCommand.id}:${latestCommand.status}` : '';
+        if (!state.commandBusy) {
+          setCommandStatus(`state=${data.state_seq ?? '-'} task=${taskName} mode=${mode} target=[${target}]${commandText} robot=${JSON.stringify(data.robot_root_pos_w)}`);
+        }
+        if (syncMapEntitiesFromState(data)) {
+          drawMap();
+        }
+        await refreshRenderFrame(data.render_frame);
+        return data;
+      } catch (error) {
+        setCommandStatus(`State refresh failed: ${error.message}`, 'command-error');
+        throw error;
+      }
+    }
+
+    els.pauseResumeBtn.addEventListener('click', () => {
+      const isPaused = Boolean(state.lastState?.paused);
+      return submitCommand(isPaused ? '/api/control/resume' : '/api/control/pause');
+    });
+    els.stepBtn.addEventListener('click', () => submitCommand('/api/control/step_once', {}, { reloadMap: true }));
+    els.resetBtn.addEventListener('click', () => submitCommand('/api/control/reset', {}, { reloadScenes: true, reloadMap: true }));
+    els.loadSceneBtn.addEventListener('click', async () => {
+      await loadScene();
+    });
+    els.applySceneBtn.addEventListener('click', () => submitCommand(state.routes.setScene, {
+      scene_index: Number.parseInt(els.sceneSelect.value, 10),
+      sampling_mode: 'sample',
+      reset_after: true,
+    }, { reloadScenes: true, reloadMap: true }));
+
+    els.applyTargetsBtn.addEventListener('click', () => submitCommand(state.routes.setTargets, {
+      start: [numberValue(els.startX), numberValue(els.startY), numberValue(els.startZ)],
+      goal: [numberValue(els.goalX), numberValue(els.goalY), numberValue(els.goalZ)],
+      start_yaw: numberValue(els.startYaw),
+      scene_index: Number.parseInt(els.sceneSelect.value, 10),
+      reset_after: true,
+    }, { reloadScenes: true, reloadMap: true }));
+
+    els.applyObjectTaskBtn.addEventListener('click', () => {
+      const textValue = els.objectTaskTextSelect.value;
+      return submitCommand(state.routes.setObjectControls, {
+        robot_start: [numberValue(els.objectTaskRobotX), numberValue(els.objectTaskRobotY), numberValue(els.objectTaskRobotZ)],
+        robot_start_yaw: numberValue(els.objectTaskRobotYaw),
+        object_start: [numberValue(els.objectTaskObjectX), numberValue(els.objectTaskObjectY), numberValue(els.objectTaskObjectZ)],
+        object_start_yaw: numberValue(els.objectTaskObjectYaw),
+        goal: [numberValue(els.objectTaskGoalX), numberValue(els.objectTaskGoalY), numberValue(els.objectTaskGoalZ)],
+        text_index: textValue === '' ? undefined : Number.parseInt(textValue, 10),
+        scene_index: Number.parseInt(els.sceneSelect.value, 10),
+        reset_after: true,
+      }, { reloadScenes: true, reloadMap: true }).then((result) => {
+        state.objectTaskSelectionDirty = false;
+        return result;
+      });
+    });
+
+    els.applyMapSelectionBtn.addEventListener('click', () => {
+      if (!state.startCell || !state.goalCell) {
+        setCommandStatus('Pick both start and goal on the map first.', 'command-error');
+        return;
+      }
+      return submitCommand(state.routes.setTargets, {
+        scene_index: Number.parseInt(els.sceneSelect.value, 10),
+        start_cell: state.startCell,
+        goal_cell: state.goalCell,
+        start_yaw: state.startYaw,
+        reset_after: true,
+      }, { reloadScenes: true, reloadMap: true });
+    });
+
+    els.clearMapSelectionBtn.addEventListener('click', () => {
+      const objectControls = state.lastState?.task?.object_controls;
+      if (objectControls) {
+        state.startCell = worldToGridCell(objectControls.robot_start_pos_w);
+        state.objectStartCell = worldToGridCell(objectControls.object_start_pos_w);
+        state.goalCell = worldToGridCell(objectControls.goal_pos_w);
+        if (typeof objectControls.robot_start_yaw === 'number') {
+          state.startYaw = normalizeAngle(objectControls.robot_start_yaw);
+          els.objectTaskRobotYaw.value = state.startYaw.toFixed(3);
+        }
+        if (typeof objectControls.object_start_yaw === 'number') {
+          state.objectStartYaw = normalizeAngle(objectControls.object_start_yaw);
+          els.objectTaskObjectYaw.value = state.objectStartYaw.toFixed(3);
+        }
+        state.objectTaskSelectionDirty = false;
+      } else {
+        state.startCell = state.scenePayload?.robot_grid || null;
+        state.goalCell = state.scenePayload?.target_grid || null;
+      }
+      drawMap();
+    });
+
+    els.addSubgoalBtn.addEventListener('click', () => {
+      state.subgoalAddMode = !state.subgoalAddMode;
+      syncSubgoalAddButton();
+      els.mapStatus.textContent = state.subgoalAddMode
+        ? 'Click a map cell to append a subgoal, then drag it if needed.'
+        : 'Subgoal add mode disabled.';
+    });
+
+    els.clearSubgoalsBtn.addEventListener('click', async () => {
+      state.subgoalCells = [];
+      state.activeSubgoalIndex = 0;
+      drawMap();
+      await submitSubgoals();
+    });
+
+    els.subgoalSwitchDistance.addEventListener('change', async () => {
+      if (!state.scenePayload) {
+        return;
+      }
+      await submitSubgoals();
+    });
+
+    els.subgoalSwitchDistance.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        els.subgoalSwitchDistance.blur();
+      }
+    });
+
+    els.subgoalPhaseSelect.addEventListener('change', () => {
+      const phaseState = getSelectedSubgoalPhaseState();
+      const fallbackSubgoals = els.subgoalPhaseSelect.value === '' ? (state.lastState?.task?.subgoals || []) : [];
+      state.subgoalCells = (phaseState?.subgoals || fallbackSubgoals).map((subgoal) => worldToGridCell(subgoal)).filter((cell) => cell !== null);
+      state.activeSubgoalIndex = phaseState?.active_subgoal_index ?? (state.lastState?.task?.active_subgoal_index ?? 0);
+      if (typeof phaseState?.switch_distance === 'number') {
+        els.subgoalSwitchDistance.value = Number(phaseState.switch_distance).toFixed(2);
+      } else if (typeof state.lastState?.task?.subgoal_switch_distance === 'number') {
+        els.subgoalSwitchDistance.value = Number(state.lastState.task.subgoal_switch_distance).toFixed(2);
+      }
+      drawMap();
+    });
+
+    els.applyParamsBtn.addEventListener('click', () => submitCommand(state.routes.setParams, {
+      position_threshold: numberValue(els.positionThreshold),
+      success_dwell_time: numberValue(els.successDwellTime),
+      start_clearance_radius: numberValue(els.startClearanceRadius),
+      goal_clearance_radius: numberValue(els.goalClearanceRadius),
+      start_goal_sampling_mode: els.samplingMode.value,
+      terminate_on_collision: els.terminateOnCollision.value === 'true',
+    }, { reloadMap: true }));
+
+    els.mapZoomOutBtn.addEventListener('click', () => {
+      state.mapZoom = Math.max(0.5, state.mapZoom / 1.25);
+      drawMap();
+    });
+
+    els.mapZoomFitBtn.addEventListener('click', () => {
+      state.mapZoom = 1;
+      drawMap();
+    });
+
+    els.mapZoomInBtn.addEventListener('click', () => {
+      state.mapZoom = Math.min(4, state.mapZoom * 1.25);
+      drawMap();
+    });
+
+    els.recordToggleBtn.addEventListener('click', async () => {
+      const isRecording = Boolean(state.lastState?.recording?.enabled);
+      if (isRecording) {
+        await submitCommand('/api/recording/stop');
+        return;
+      }
+
+      await submitCommand('/api/recording/start', {
+        output_dir: els.recordingDir.value.trim() || undefined,
+        reset_after: true,
+      });
+    });
+
+    els.applyViewerBtn.addEventListener('click', () => submitCommand(state.routes.setViewer, {
+      env_index: Number.parseInt(els.viewerEnvIndex.value, 10),
+      origin_type: els.viewerOriginType.value,
+      eye: [numberValue(els.viewerEyeX), numberValue(els.viewerEyeY), numberValue(els.viewerEyeZ)],
+      lookat: [numberValue(els.viewerLookatX), numberValue(els.viewerLookatY), numberValue(els.viewerLookatZ)],
+      disable_camera_controller: els.viewerDisableAuto.value === 'true',
+      lock_viewer: els.viewerLockPose.value === 'true',
+    }));
+
+    els.viewerOriginType.addEventListener('change', () => {
+      if (els.viewerOriginType.value !== 'asset_root') {
+        els.viewerLockPose.value = 'false';
+      }
+      syncViewerLockVisibility();
+    });
+    els.viewerLockPose.addEventListener('change', syncViewerLockVisibility);
+    syncViewerLockVisibility();
+
+    els.startYaw.addEventListener('input', () => {
+      state.startYaw = normalizeAngle(numberValue(els.startYaw) || 0);
+      els.objectTaskRobotYaw.value = state.startYaw.toFixed(3);
+      drawMap();
+    });
+
+    els.objectTaskRobotYaw.addEventListener('input', () => {
+      state.startYaw = normalizeAngle(numberValue(els.objectTaskRobotYaw) || 0);
+      els.startYaw.value = state.startYaw.toFixed(3);
+      state.objectTaskSelectionDirty = true;
+      drawMap();
+    });
+
+    els.objectTaskObjectYaw.addEventListener('input', () => {
+      state.objectStartYaw = normalizeAngle(numberValue(els.objectTaskObjectYaw) || 0);
+      state.objectTaskSelectionDirty = true;
+      drawMap();
+    });
+
+    els.startClearanceRadius.addEventListener('input', scheduleSceneReloadFromClearance);
+    els.goalClearanceRadius.addEventListener('input', scheduleSceneReloadFromClearance);
+    els.startClearanceRadius.addEventListener('change', scheduleSceneReloadFromClearance);
+    els.goalClearanceRadius.addEventListener('change', scheduleSceneReloadFromClearance);
+
+    els.mapCanvas.addEventListener('pointerdown', (event) => {
+      if (!state.scenePayload) return;
+      const point = canvasPointFromEvent(event);
+      updateMapPointerState(point);
+      const dragTarget = hitTestDragTarget(point);
+      if (!dragTarget && state.subgoalAddMode) {
+        const gridCell = displayToGridCell(Math.floor(point.x), Math.floor(point.y));
+        if (gridCell) {
+          state.subgoalCells = [...state.subgoalCells, pickCell(gridCell.i, gridCell.j)];
+          state.subgoalAddMode = false;
+          syncSubgoalAddButton();
+          drawMap();
+          submitSubgoals().catch(() => {});
+        }
+        return;
+      }
+      if (!dragTarget) {
+        return;
+      }
+      state.dragMode = dragTarget;
+      els.mapCanvas.setPointerCapture(event.pointerId);
+      updateDraggedSelection(point);
+    });
+
+    els.mapCanvas.addEventListener('pointermove', (event) => {
+      updateMapPointerState(canvasPointFromEvent(event));
+      if (!state.dragMode) {
+        return;
+      }
+      updateDraggedSelection(canvasPointFromEvent(event));
+    });
+
+    function finishDrag(pointerId = null) {
+      if (pointerId !== null && els.mapCanvas.hasPointerCapture(pointerId)) {
+        els.mapCanvas.releasePointerCapture(pointerId);
+      }
+      const finishedDragMode = state.dragMode;
+      if (state.dragMode === 'goal') {
+        if (state.liveGoalUpdateTimer !== null) {
+          clearTimeout(state.liveGoalUpdateTimer);
+          state.liveGoalUpdateTimer = null;
+        }
+        flushPendingLiveGoalUpdate();
+      }
+      state.dragMode = null;
+      state.hoverTarget = null;
+      if (finishedDragMode && finishedDragMode.startsWith('subgoal:')) {
+        submitSubgoals().catch(() => {});
+      }
+    }
+
+    els.mapCanvas.addEventListener('pointerup', (event) => {
+      finishDrag(event.pointerId);
+    });
+
+    els.mapCanvas.addEventListener('pointercancel', (event) => {
+      finishDrag(event.pointerId);
+    });
+
+    els.mapCanvas.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+    });
+
+    els.mapCanvas.addEventListener('pointerleave', () => {
+      if (state.dragMode) {
+        return;
+      }
+      state.hoverTarget = null;
+      state.hoverCell = null;
+      els.mapCanvas.style.cursor = 'crosshair';
+      els.mapHoverValue.textContent = describeHoverCell(null);
+      drawMap();
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.scenePayload) {
+        drawMap();
+      }
+    });
+
+    (async () => {
+      await refreshScenes();
+      await loadScene(state.selectedSceneIndex);
+      await refreshState();
+      setInterval(() => {
+        refreshState().catch(() => {});
+      }, 500);
+    })();
+  </script>
+</body>
+</html>

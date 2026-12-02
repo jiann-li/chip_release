@@ -1,0 +1,40 @@
+line-length = 120
+target-version = "py311"
+
+[format]
+quote-style = "double"
+
+[lint]
+select = [
+    # pyflakes
+    "F",
+    # pycodestyle
+    "E",
+    "W",
+    # isort
+    "I001",
+    # pydocstyle
+    "D"
+]
+ignore = [
+    "D401",  # good for methods but not for class docstrings
+    "D405",  # British-style section names are also "proper"!
+    "D100",  # docstring for public module
+    "D101",  # docstring for public class
+    "D102",  # docstring for public methods
+    "D103",  # docstring for public functions
+    "D104",  # Missing docstring in public package
+    "D105",  # docstring for __del__
+    "D106",  # docstring for nested public class
+    "D107",  # docstring for __init__
+    "D415",  # first line should end with a period, question mark, or exclamation point
+    "F841",  # local variable is assigned to but never used
+    "D417",  # missing argument descriptions in the docstring
+    "D205",  # 1 blank line required between summary line and description
+    "D212",  # Multi-line docstring summary should start at the first line
+    "F403",  # unable to detect undefined names (e.g. from xxx import *)
+    "F405",  # defined from star imports
+]
+
+[lint.pydocstyle]
+convention = "google"
